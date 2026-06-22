@@ -184,7 +184,11 @@ private:
       return false;
     }
 
-    usleep(1000);
+    usleep(10000);  // increased delay for I2C master initialization
+
+    // soft reset AK8963 via SRST bit in CNTL2 register before ID check
+    AK8963_write_reg(R_CNTL2, 0x01);
+    usleep(10000);  // wait for AK8963 to complete reset
 
     // check for AK8963 presence
     const int32_t AK8963_id = AK8963_read_reg(R_WIA);
