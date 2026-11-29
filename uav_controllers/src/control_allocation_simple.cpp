@@ -164,9 +164,6 @@ public:
       w = min_speed + (w - min_speed) * (1 - min_speed) / (w_max - min_speed);
     }
 
-    // scale all motors by thrust command
-    w = min_speed + (w - min_speed) * control_input[0];
-
     RCLCPP_DEBUG_STREAM(get_node()->get_logger(), "w [1]: " << w.transpose());
 
     assert(command_interfaces_.size() == nrotors);
