@@ -47,3 +47,8 @@ uav::controllers::attitude:
         default_value: 0
         validation:
           gt_eq<>: 0
+    yaw_rate:
+      p:
+        type: double
+        validation:
+          gt_eq<>: 0
