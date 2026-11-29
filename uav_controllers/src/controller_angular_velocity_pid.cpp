@@ -46,7 +46,7 @@ public:
     {
       reference_interfaces.push_back(
         std::make_shared<hardware_interface::CommandInterface>(
-          get_node()->get_name(), std::string{reference_interface_name}));
+          get_node()->get_name(), std::string{reference_interface_name}, "double", "0"));
     }
 
     return reference_interfaces;
