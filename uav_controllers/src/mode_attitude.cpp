@@ -20,7 +20,7 @@ public:
         control_interface + "/roll",
         control_interface + "/pitch",
         // yaw rate
-        angular_velocity_controller_name + "/angular_velocity.z",
+        control_interface + "/yaw_rate",
       };
     }
     else if (control_type == orientation)
@@ -79,19 +79,13 @@ public:
     {
       control_type = attitude;
 
-      if (params.attitude.attitude_controller_name.empty())
+      if (params.attitude_controller_name.empty())
       {
         throw std::runtime_error(
           "'attitude' control type requires 'attitude.attitude_controller_name'");
       }
-      if (params.attitude.angular_velocity_controller_name.empty())
-      {
-        throw std::runtime_error(
-          "'attitude' control type requires 'attitude.angular_velocity_controller_name'");
-      }
 
-      control_interface = params.attitude.attitude_controller_name;
-      angular_velocity_controller_name = params.attitude.angular_velocity_controller_name;
+      control_interface = params.attitude_controller_name;
     }
     else if (params.control_type == "orientation")
     {
@@ -208,7 +202,6 @@ private:
     attitude,
     orientation
   } control_type = attitude;
-  std::string angular_velocity_controller_name;
   std::string orientation_sensor_name;
   std::string control_interface;
   std::string mixer_name;

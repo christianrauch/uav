@@ -7,20 +7,12 @@ uav::flight_mode:
     description:
       "Set the control interface types: attitude ('roll', 'pitch', 'angular_velocity.z') or orientation ('quaternion')."
 
-  attitude:
-    attitude_controller_name:
-      type: string
-      default_value: ""
-      read_only: true
-      description:
-        "Name of controller that exports the command interfaces for 'roll' and 'pitch'."
-
-    angular_velocity_controller_name:
-      type: string
-      default_value: ""
-      read_only: true
-      description:
-        "Name of controller that exports the 'angular_velocity.z' command interface."
+  attitude_controller_name:
+    type: string
+    default_value: ""
+    read_only: true
+    description:
+      "Name of controller that exports the command interfaces 'roll', 'pitch', and 'yaw_rate'."
 
   orientation:
     controller_name:
