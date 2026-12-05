@@ -76,7 +76,6 @@ public:
     // set reference interface
     exported_reference_interface_names_.assign(
       reference_interface_names.begin(), reference_interface_names.end());
-    reference_interfaces_.resize(exported_reference_interface_names_.size(), nan);
 
     velocity_controller_name = params.velocity_controller_name;
     sensor_name = params.sensor_name;
