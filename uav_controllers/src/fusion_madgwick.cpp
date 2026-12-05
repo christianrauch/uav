@@ -70,6 +70,12 @@ public:
     return state_interfaces;
   }
 
+  std::vector<hardware_interface::CommandInterface::SharedPtr> on_export_reference_interfaces_list()
+    override
+  {
+    return {};
+  }
+
   controller_interface::CallbackReturn on_init() override
   {
     model.initString(get_robot_description());
