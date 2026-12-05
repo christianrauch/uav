@@ -23,7 +23,10 @@
   </xacro:if>
 
   <xacro:if value="${model == 'mujoco'}">
-    <xacro:mujoco_ros2_control />
+    <xacro:mujoco_ros2_control
+      mujoco_model="$(find uav_description)/mujoco/zmr250/scene.xml"
+      headless="false"
+    />
   </xacro:if>
 
 </robot>

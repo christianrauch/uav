@@ -1,7 +1,8 @@
 <?xml version="1.0"?>
 <robot xmlns:xacro="http://ros.org/wiki/xacro">
 
-  <xacro:macro name="mujoco_ros2_control">
+  <xacro:macro name="mujoco_ros2_control"
+               params="mujoco_model headless:=false">
 
     <xacro:include filename="$(find uav_description)/urdf/interfaces/imu_interface.xacro" />
     <xacro:include filename="$(find uav_description)/urdf/interfaces/magnetometer_interface.xacro" />
@@ -19,8 +20,8 @@
     <ros2_control name="mujoco" type="system">
       <hardware>
         <plugin>mujoco_ros2_control/MujocoSystemInterface</plugin>
-        <param name="mujoco_model">$(find uav_description)/mujoco/zmr250/scene.xml</param>
-        <param name="headless">false</param>
+        <param name="mujoco_model">${mujoco_model}</param>
+        <param name="headless">${headless}</param>
       </hardware>
       <xacro:imu name="base_imu" />
       <xacro:magnetometer name="base_imu" />
