@@ -65,7 +65,6 @@ public:
     }
 
     rotor_cmds.resize(nrotors);
-    rotor_position.assign(nrotors, 0);
 
     if (!info_.hardware_parameters.contains("bus"))
     {
@@ -146,62 +145,110 @@ public:
     return hardware_interface::CallbackReturn::SUCCESS;
   }
 
-  CallbackReturn on_shutdown(const rclcpp_lifecycle::State & /*previous_state*/) override
+  CallbackReturn on_configure(const rclcpp_lifecycle::State & /*previous_state*/) override
   {
-    // reset all PWM values to 0
-    constexpr std::array<uint8_t, 4> buf_zero = {0x00, 0x00, 0x00, 0x00};
-    if (i2c_smbus_write_i2c_block_data(fd, R_ALL_LED_ON_L, buf_zero.size(), buf_zero.data()) < 0)
+    const std::regex position_pattern{
+      std::format(R"({}/(\d+)/{})", actuator_prefix, hardware_interface::HW_IF_POSITION)};
+
+    const std::regex velocity_pattern{
+      std::format(R"({}/(\d+)/{})", actuator_prefix, hardware_interface::HW_IF_VELOCITY)};
+
+    rotor_cmd_ifaces.clear();
+    rotor_state_pos_ifaces.clear();
+    rotor_state_vel_ifaces.clear();
+
+    // map rotor ID (>1) -> command and state interfaces
+
+    for (const hardware_interface::CommandInterface::SharedPtr & iface : joint_commands_)
     {
-      RCLCPP_FATAL_STREAM(get_logger(), "Failed to reset PWM values: " << strerror(errno));
+      const std::string & name = iface->get_name();
+
+      std::smatch match;
+
+      if (std::regex_match(name, match, velocity_pattern))
+      {
+        const std::size_t rotor_id = std::stoul(match[1].str());
+
+        if (rotor_id >= max_pwm_channls)
+        {
+          RCLCPP_FATAL_STREAM(
+            get_logger(), "PCA9685 only supports up to '" << max_pwm_channls << "' PWM channels");
+          return CallbackReturn::ERROR;
+        }
+
+        rotor_cmd_ifaces.push_back(iface);
+      }
     }
 
-    count_buf = {0x00, 0x00, 0x00, 0x00};
+    for (const hardware_interface::StateInterface::SharedPtr & iface : joint_states_)
+    {
+      const std::string & name = iface->get_name();
+
+      std::smatch match;
+
+      if (std::regex_match(name, match, position_pattern))
+      {
+        const std::size_t rotor_id = std::stoul(match[1].str());
+
+        if (rotor_id < max_pwm_channls)
+        {
+          rotor_state_pos_ifaces.push_back(iface);
+        }
+      }
+      else if (std::regex_match(name, match, velocity_pattern))
+      {
+        const std::size_t rotor_id = std::stoul(match[1].str());
+
+        if (rotor_id < max_pwm_channls)
+        {
+          rotor_state_vel_ifaces.push_back(iface);
+        }
+      }
+    }
+
+    return CallbackReturn::SUCCESS;
+  }
+
+  CallbackReturn on_activate(const rclcpp_lifecycle::State & /*previous_state*/) override
+  {
+    if (reset())
+    {
+      return hardware_interface::CallbackReturn::SUCCESS;
+    }
+    else
+    {
+      return hardware_interface::CallbackReturn::ERROR;
+    }
+  }
+
+  CallbackReturn on_shutdown(const rclcpp_lifecycle::State & /*previous_state*/) override
+  {
+    const bool suc = reset();
 
     close(fd);
 
-    return hardware_interface::CallbackReturn::SUCCESS;
-  }
-
-  std::vector<hardware_interface::StateInterface> export_state_interfaces() override
-  {
-    std::vector<hardware_interface::StateInterface> state_interfaces;
-
-    for (size_t i = 0; i < nrotors; ++i)
+    if (suc)
     {
-      state_interfaces.emplace_back(
-        hardware_interface::StateInterface(
-          std::string{actuator_prefix} + "/" + std::to_string(i + 1),
-          hardware_interface::HW_IF_POSITION, &rotor_position[i]));
+      return hardware_interface::CallbackReturn::SUCCESS;
     }
-
-    for (size_t i = 0; i < nrotors; ++i)
+    else
     {
-      state_interfaces.emplace_back(
-        hardware_interface::StateInterface(
-          std::string{actuator_prefix} + "/" + std::to_string(i + 1),
-          hardware_interface::HW_IF_VELOCITY, &rotor_cmds[i]));
+      return hardware_interface::CallbackReturn::ERROR;
     }
-
-    return state_interfaces;
-  }
-
-  std::vector<hardware_interface::CommandInterface> export_command_interfaces() override
-  {
-    std::vector<hardware_interface::CommandInterface> command_interfaces;
-    for (size_t i = 0; i < nrotors; ++i)
-    {
-      command_interfaces.emplace_back(
-        hardware_interface::CommandInterface(
-          std::string{actuator_prefix} + "/" + std::to_string(i + 1),
-          hardware_interface::HW_IF_VELOCITY, &rotor_cmds[i]));
-    }
-    return command_interfaces;
   }
 
   hardware_interface::return_type read(
     const rclcpp::Time & /*time*/, const rclcpp::Duration & /*period*/) override
   {
-    return hardware_interface::return_type::OK;
+    bool status_ok = true;
+
+    for (size_t i = 0; i < nrotors; ++i)
+    {
+      status_ok &= rotor_state_vel_ifaces[i]->set_value<double>(rotor_cmds[i]);
+      status_ok &= rotor_state_pos_ifaces[i]->set_value<double>(0);
+    }
+
+    return hardware_interface::return_type(!status_ok);
   }
 
   hardware_interface::return_type write(
@@ -209,6 +256,8 @@ public:
   {
     for (size_t i = 0; i < nrotors; ++i)
     {
+      rotor_cmds[i] = rotor_cmd_ifaces[i]->get_optional().value_or(0);
+
       const uint16_t step_off = duty_cycle_step_off(rotor_cmds[i]);
 
       count_buf[2] = (step_off >> 0) & 0xFF;  // OFF Low Byte (LEDx_OFF_L)
@@ -237,10 +286,26 @@ private:
     return std::round(pulse_width_us * step_per_us);
   }
 
+  bool reset()
+  {
+    // reset all PWM values to 0
+    count_buf = {0x00, 0x00, 0x00, 0x00};
+    if (i2c_smbus_write_i2c_block_data(fd, R_ALL_LED_ON_L, count_buf.size(), count_buf.data()) < 0)
+    {
+      RCLCPP_FATAL_STREAM(get_logger(), "Failed to reset PWM values: " << strerror(errno));
+      return false;
+    }
+
+    return true;
+  }
+
   static constexpr std::string_view actuator_prefix = "rotor";
   uint8_t nrotors = 0;
   std::vector<double> rotor_cmds;
-  std::vector<double> rotor_position;
+
+  std::vector<hardware_interface::CommandInterface::SharedPtr> rotor_cmd_ifaces;
+  std::vector<hardware_interface::StateInterface::SharedPtr> rotor_state_pos_ifaces;
+  std::vector<hardware_interface::StateInterface::SharedPtr> rotor_state_vel_ifaces;
 
   // buffer for PWM duty cycle ON/OFF counts [LEDx_ON_L, LEDx_ON_H, LEDx_OFF_L, LEDx_OFF_H]
   // ON count [LEDx_ON_L, LEDx_ON_H] is initialised to 0, PWM duty cycle always starts at 0
