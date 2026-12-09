@@ -95,6 +95,7 @@ def generate_launch_description():
             'attitude',
             'attitude_mode',
             'position',
+            'position_mode',
         ],
     )
 
@@ -106,10 +107,14 @@ def generate_launch_description():
         additional_env={'RCUTILS_COLORIZED_OUTPUT': '1'},
         parameters=[
             {'mode_channel_id': 6},
-            {'modes': ['none', 'attitude', '']},
+            {'modes': ['none', 'attitude', 'position']},
             {'mode_controllers': {
                 'attitude': [
                     'control_allocation', 'angular_velocity', 'angular_position', 'attitude_mode',
+                ],
+                'position': [
+                    'control_allocation', 'angular_velocity', 'angular_position', 'position',
+                    'position_mode',
                 ],
             }},
         ],
