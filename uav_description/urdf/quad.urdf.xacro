@@ -4,6 +4,9 @@
   <xacro:arg name="model" default="proxy"/>
   <xacro:property name="model" value="$(arg model)"/>
 
+  <!-- run MuJoCo without visualisation -->
+  <xacro:arg name="headless" default="false"/>
+
   <xacro:if value="${model == 'pifly'}">
     <xacro:arg name="imu_quat" default="0 0 1 0"/>
   </xacro:if>
@@ -25,7 +28,7 @@
   <xacro:if value="${model == 'mujoco'}">
     <xacro:mujoco_ros2_control
       mujoco_model="$(find uav_description)/mujoco/zmr250/scene.xml"
-      headless="false"
+      headless="$(arg headless)"
     />
   </xacro:if>
 
