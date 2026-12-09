@@ -160,6 +160,20 @@ generate_parameter_library(
   parameters/controller_position_pid_parameters.yaml
 )
 
+add_library(mode_position SHARED
+  src/mode_position.cpp
+)
+target_link_libraries(mode_position PUBLIC
+  mode_position_parameters
+  controller_interface::controller_interface
+  Eigen3::Eigen
+)
+
+generate_parameter_library(
+  mode_position_parameters
+  parameters/mode_position_parameters.yaml
+)
+
 pluginlib_export_plugin_description_file(controller_interface uav_controllers_plugin.xml)
 
 install(TARGETS
@@ -179,6 +193,8 @@ install(TARGETS
   fusion_madgwick_parameters
   controller_position_pid
   controller_position_pid_parameters
+  mode_position
+  mode_position_parameters
   EXPORT ${PROJECT_NAME}Targets
   LIBRARY DESTINATION lib
 )
@@ -206,6 +222,10 @@ if(BUILD_TESTING)
   ament_add_gtest(test_position_controller test/test_position_controller.cpp)
   target_include_directories(test_position_controller PRIVATE src)
   target_link_libraries(test_position_controller Eigen3::Eigen)
+
+  ament_add_gtest(test_setpoint_shaping test/test_setpoint_shaping.cpp)
+  target_include_directories(test_setpoint_shaping PRIVATE src)
+  target_link_libraries(test_setpoint_shaping Eigen3::Eigen)
 endif()
 
 ament_package()

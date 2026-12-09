@@ -1,0 +1,120 @@
+uav::flight_mode::position:
+  position_controller_name:
+    type: string
+    read_only: true
+    validation:
+      not_empty<>: null
+    description:
+      "Name of the position controller that exports the reference interfaces and the
+      'velocity_estimate' state interfaces."
+
+  sensor_name:
+    type: string
+    read_only: true
+    validation:
+      not_empty<>: null
+    description:
+      "Pose sensor providing the 'position' and 'orientation' state interfaces."
+
+  rpyt_channels:
+    type: int_array
+    read_only: true
+    validation:
+      fixed_size<>: 4
+      lower_element_bounds<>: [1]
+    description:
+      "RC channel IDs for roll, pitch, yaw, and throttle, in that order. These
+      are used to identify the state interfaces in the namespace 'rc/channel/'"
+
+  stick:
+    deadzone:
+      type: double
+      default_value: 0.1
+      validation:
+        bounds<>: [0, 0.9]
+      description:
+        "Deadzone around the stick centre as fraction of the full deflection. A centred
+        throttle stick holds the altitude."
+    expo:
+      type: double
+      default_value: 0.3
+      validation:
+        bounds<>: [0, 1]
+      description:
+        "Blend between a linear (0) and cubic (1) stick response."
+
+  horizontal:
+    max_speed:
+      type: double
+      default_value: 5.0
+      validation:
+        gt<>: 0
+      description: "Horizontal speed [m/s] at full stick deflection."
+    max_acceleration:
+      type: double
+      default_value: 4.0
+      validation:
+        gt<>: 0
+      description: "Maximum horizontal acceleration [m/s^2] of the velocity setpoint."
+    max_jerk:
+      type: double
+      default_value: 12.0
+      validation:
+        gt<>: 0
+      description: "Maximum horizontal jerk [m/s^3] of the velocity setpoint."
+
+  vertical:
+    max_speed_up:
+      type: double
+      default_value: 2.0
+      validation:
+        gt<>: 0
+      description: "Climb rate [m/s] at full throttle."
+    max_speed_down:
+      type: double
+      default_value: 1.0
+      validation:
+        gt<>: 0
+      description: "Descent rate [m/s] at zero throttle."
+    max_acceleration:
+      type: double
+      default_value: 3.0
+      validation:
+        gt<>: 0
+      description: "Maximum vertical acceleration [m/s^2] of the velocity setpoint."
+    max_jerk:
+      type: double
+      default_value: 10.0
+      validation:
+        gt<>: 0
+      description: "Maximum vertical jerk [m/s^3] of the velocity setpoint."
+
+  lock:
+    speed:
+      type: double
+      default_value: 0.2
+      validation:
+        gt<>: 0
+      description:
+        "After releasing the sticks, the position is locked once the estimated speed [m/s]
+        stayed below this value for 'lock.delay'."
+    delay:
+      type: double
+      default_value: 0.2
+      validation:
+        gt_eq<>: 0
+      description: "Duration [s] the speed has to stay below 'lock.speed'."
+
+  yaw:
+    max_rate:
+      type: double
+      default_value: 120
+      validation:
+        gt<>: 0
+      description: "Yaw rate [deg/s] at full stick deflection."
+    time_constant:
+      type: double
+      default_value: 0.1
+      validation:
+        gt_eq<>: 0
+      description: "Time constant [s] of the low-pass filter on the yaw rate."

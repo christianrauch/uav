@@ -45,6 +45,9 @@ controller_manager:
     position:
       type: uav/controllers/PositionPID
 
+    position_mode:
+      type: uav/mode/PositionFlightMode
+
 # Note:
 # The raw IMU and magnetometer data is published in the sensor frame
 # and intended for calibration. The calibrated and rotated data is
@@ -176,3 +179,10 @@ position:
     thrust:
       # MuJoCo model: 0.92 kg * 9.81 m/s^2 / (4 rotors * 5 N)
       hover: 0.45
+
+position_mode:
+  ros__parameters:
+    update_rate: 250
+    position_controller_name: position
+    sensor_name: base_link
+    rpyt_channels: [2, 3, 4, 1]
