@@ -23,6 +23,7 @@ find_package(realtime_tools REQUIRED)
 find_package(urdfdom_headers REQUIRED)
 find_package(control_toolbox REQUIRED)
 find_package(imu_filter_madgwick REQUIRED)
+find_package(trajectory_msgs REQUIRED)
 
 add_library(control_allocation_wrench SHARED
   src/control_allocation_wrench.cpp
@@ -143,6 +144,22 @@ generate_parameter_library(
   parameters/fusion_madgwick_parameters.yaml
 )
 
+add_library(controller_position_pid SHARED
+  src/controller_position_pid.cpp
+)
+target_link_libraries(controller_position_pid PUBLIC
+  controller_position_pid_parameters
+  controller_interface::controller_interface
+  ${trajectory_msgs_TARGETS}
+  realtime_tools::realtime_tools
+  Eigen3::Eigen
+)
+
+generate_parameter_library(
+  controller_position_pid_parameters
+  parameters/controller_position_pid_parameters.yaml
+)
+
 pluginlib_export_plugin_description_file(controller_interface uav_controllers_plugin.xml)
 
 install(TARGETS
@@ -160,6 +177,8 @@ install(TARGETS
   mode_attitude_parameters
   fusion_madgwick
   fusion_madgwick_parameters
+  controller_position_pid
+  controller_position_pid_parameters
   EXPORT ${PROJECT_NAME}Targets
   LIBRARY DESTINATION lib
 )
@@ -182,6 +201,11 @@ if(BUILD_TESTING)
   # disable xmllint
   set(ament_cmake_xmllint_FOUND TRUE)
   ament_lint_auto_find_test_dependencies()
+
+  find_package(ament_cmake_gtest REQUIRED)
+  ament_add_gtest(test_position_controller test/test_position_controller.cpp)
+  target_include_directories(test_position_controller PRIVATE src)
+  target_link_libraries(test_position_controller Eigen3::Eigen)
 endif()
 
 ament_package()

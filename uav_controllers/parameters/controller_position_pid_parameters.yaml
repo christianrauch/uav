@@ -1,0 +1,188 @@
+# Parameters of the cascaded position controller. All quantities are in the world frame (ENU, z up).
+
+uav::controllers::position:
+  sensor_name:
+    type: string
+    read_only: true
+    validation:
+      not_empty<>: null
+    description:
+      "Name of the sensor that exports the 'position.{x,y,z}' and 'orientation.{x,y,z,w}' state
+      interfaces in the world frame."
+
+  attitude_controller_name:
+    type: string
+    read_only: true
+    validation:
+      not_empty<>: null
+    description:
+      "Name of the controller that exports the 'orientation.{x,y,z,w}' reference interfaces."
+
+  mixer:
+    type: string
+    read_only: true
+    validation:
+      not_empty<>: null
+    description:
+      "Name of the controller that exports the 'thrust' reference interface."
+
+  gains:
+    position:
+      xy:
+        type: double
+        default_value: 0.8
+        validation:
+          gt_eq<>: 0
+        description: "Horizontal position P gain [1/s]."
+      z:
+        type: double
+        default_value: 1.0
+        validation:
+          gt_eq<>: 0
+        description: "Vertical position P gain [1/s]."
+    velocity:
+      xy:
+        p:
+          type: double
+          default_value: 3.0
+          validation:
+            gt_eq<>: 0
+          description: "Horizontal velocity P gain [1/s] (acceleration per velocity error)."
+        i:
+          type: double
+          default_value: 0.4
+          validation:
+            gt_eq<>: 0
+          description: "Horizontal velocity I gain [1/s^2]."
+        d:
+          type: double
+          default_value: 0.2
+          validation:
+            gt_eq<>: 0
+          description: "Horizontal velocity D gain [1], acting on the measured acceleration."
+      z:
+        p:
+          type: double
+          default_value: 4.0
+          validation:
+            gt_eq<>: 0
+          description: "Vertical velocity P gain [1/s] (acceleration per velocity error)."
+        i:
+          type: double
+          default_value: 2.0
+          validation:
+            gt_eq<>: 0
+          description: "Vertical velocity I gain [1/s^2]."
+        d:
+          type: double
+          default_value: 0.0
+          validation:
+            gt_eq<>: 0
+          description: "Vertical velocity D gain [1], acting on the measured acceleration."
+
+  limits:
+    speed:
+      horizontal:
+        type: double
+        default_value: 5.0
+        validation:
+          gt<>: 0
+        description: "Maximum horizontal velocity target [m/s]."
+      up:
+        type: double
+        default_value: 2.0
+        validation:
+          gt<>: 0
+        description: "Maximum ascent velocity target [m/s]."
+      down:
+        type: double
+        default_value: 1.0
+        validation:
+          gt<>: 0
+        description: "Maximum descent velocity target [m/s]."
+    max_tilt:
+      type: double
+      default_value: 45.0
+      validation:
+        bounds<>: [1, 89]
+      description: "Maximum angle [deg] between the thrust direction and the vertical."
+
+  thrust:
+    hover:
+      type: double
+      default_value: 0.5
+      validation:
+        bounds<>: [0.05, 0.95]
+      description:
+        "Normalised collective thrust that compensates gravity. Errors are compensated by the
+        integral of the vertical velocity loop. Changes are applied without a thrust step."
+    min:
+      type: double
+      default_value: 0.1
+      validation:
+        bounds<>: [0, 1]
+      description: "Minimum normalised collective thrust."
+    max:
+      type: double
+      default_value: 1.0
+      validation:
+        bounds<>: [0, 1]
+      description: "Maximum normalised collective thrust."
+    horizontal_reserve:
+      type: double
+      default_value: 0.3
+      validation:
+        bounds<>: [0, 1]
+      description:
+        "Normalised horizontal thrust that remains available when the thrust saturates. Otherwise,
+        the vertical thrust has priority over the horizontal thrust."
+    tilt_from_vertical_acceleration:
+      type: bool
+      default_value: false
+      description:
+        "Include the vertical acceleration target in the computation of the thrust direction. If
+        false, the tilt only depends on the horizontal acceleration target."
+
+  estimator:
+    velocity_cutoff:
+      type: double
+      default_value: 10.0
+      validation:
+        gt_eq<>: 0
+      description:
+        "Cutoff frequency [Hz] of the low-pass filter on the velocity, which is estimated by
+        differentiating the position. 0 disables the filter."
+    acceleration_cutoff:
+      type: double
+      default_value: 5.0
+      validation:
+        gt_eq<>: 0
+      description:
+        "Cutoff frequency [Hz] of the low-pass filter on the acceleration, which is estimated by
+        differentiating the velocity estimate. 0 disables the filter."
+    stationary_timeout:
+      type: double
+      default_value: 0.1
+      validation:
+        gt<>: 0
+      description:
+        "The velocity is only estimated when the position changes, which supports position sources
+        with a lower rate than the controller. If the position has not changed for this time [s],
+        the vehicle is considered to be stationary."
+
+  failsafe:
+    hold_time:
+      type: double
+      default_value: 0.2
+      validation:
+        gt_eq<>: 0
+      description:
+        "Duration [s] for which the last trackable reference is kept when the current reference
+        cannot be tracked, before switching to the failsafe reference."
+    descent_speed:
+      type: double
+      default_value: 0.5
+      validation:
+        gt<>: 0
+      description:
+        "Descent speed [m/s] of the failsafe when the horizontal velocity is unknown."

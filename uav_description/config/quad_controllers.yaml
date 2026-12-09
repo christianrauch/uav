@@ -42,6 +42,9 @@ controller_manager:
     attitude_mode:
       type: uav/mode/AttitudeFlightMode
 
+    position:
+      type: uav/controllers/PositionPID
+
 # Note:
 # The raw IMU and magnetometer data is published in the sensor frame
 # and intended for calibration. The calibrated and rotated data is
@@ -162,3 +165,14 @@ attitude_mode:
     mixer: control_allocation
     rpyt_channels: [2, 3, 4, 1]
     max_tilt: 45.
+
+# requires a position source ('base_link' pose sensor of the MuJoCo simulation)
+position:
+  ros__parameters:
+    update_rate: 250
+    sensor_name: base_link
+    attitude_controller_name: angular_position
+    mixer: control_allocation
+    thrust:
+      # MuJoCo model: 0.92 kg * 9.81 m/s^2 / (4 rotors * 5 N)
+      hover: 0.45
