@@ -81,3 +81,16 @@
     </description>
   </class>
 </library>
+
+<library path="controller_position_pid">
+  <class
+    name="uav/controllers/PositionPID"
+    type="uav::controllers::position::PositionPID"
+    base_class_type="controller_interface::ChainableControllerInterface"
+  >
+    <description>
+      cascaded position [m] and velocity [m/s] controller commanding orientation and collective
+      thrust
+    </description>
+  </class>
+</library>

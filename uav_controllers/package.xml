@@ -18,6 +18,7 @@
   <depend>urdfdom_headers</depend>
   <depend>control_toolbox</depend>
   <depend>imu_filter_madgwick</depend>
+  <depend>trajectory_msgs</depend>
 
   <test_depend>ament_lint_auto</test_depend>
   <test_depend>ament_lint_common</test_depend>
@@ -25,6 +26,7 @@
 
   <test_depend>ament_cmake_clang_format</test_depend>
   <test_depend>ament_cmake_cppcheck</test_depend>
+  <test_depend>ament_cmake_gtest</test_depend>
 
   <export>
     <build_type>ament_cmake</build_type>
