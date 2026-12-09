@@ -94,3 +94,16 @@
     </description>
   </class>
 </library>
+
+<library path="mode_position">
+  <class
+    name="uav/mode/PositionFlightMode"
+    type="uav::flight_mode::position::PositionFlightMode"
+    base_class_type="controller_interface::ControllerInterface"
+  >
+    <description>
+      RC flight mode: sticks command horizontal and vertical velocities and the yaw rate of the
+      position controller, the position is held when the sticks are centred
+    </description>
+  </class>
+</library>
