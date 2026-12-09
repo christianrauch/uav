@@ -17,10 +17,18 @@ def generate_launch_description():
 
     model_name = LaunchConfiguration('model')
 
+    headless_arg = DeclareLaunchArgument(
+        'headless',
+        default_value='false',
+        choices=['true', 'false'],
+        description='run the MuJoCo simulation without visualisation',
+    )
+
     robot_description = Command([
         PathJoinSubstitution([FindExecutable(name='xacro')]), ' ',
         PathJoinSubstitution([FindPackageShare('uav_description'), 'urdf', 'quad.urdf.xacro',]),
         ' model:=', model_name,
+        ' headless:=', LaunchConfiguration('headless'),
     ])
 
     robot_controllers = PathJoinSubstitution([
@@ -110,6 +118,7 @@ def generate_launch_description():
 
     return LaunchDescription([
         model_name_arg,
+        headless_arg,
         robot_state_publisher_node,
         ros2_control_node,
         controller_spawner,
