@@ -3,8 +3,9 @@
     <default class="rotor">
       <geom type="cylinder" size="0.07 0.001" rgba="0.5 0.5 0.5 0.3"/>
     </default>
+    <!-- Rotor thrust is proportional to the command: 5 N (about 510 g) per rotor at full command. -->
     <default class="thrust">
-      <velocity ctrlrange="0 1" kv="10"/>
+      <general ctrlrange="0 1" gainprm="5" biastype="affine" biasprm="0 0 1e-12"/>
     </default>
   </default>
 
@@ -40,10 +41,10 @@
   </worldbody>
 
   <actuator>
-    <velocity name="rotor/1" class="thrust" site="thrust1" gear="0 0 1 0 0 -.0201"/>
-    <velocity name="rotor/2" class="thrust" site="thrust2" gear="0 0 1 0 0  .0201"/>
-    <velocity name="rotor/3" class="thrust" site="thrust3" gear="0 0 1 0 0 -.0201"/>
-    <velocity name="rotor/4" class="thrust" site="thrust4" gear="0 0 1 0 0  .0201"/>
+    <general name="rotor/1" class="thrust" site="thrust1" gear="0 0 1 0 0 -.02"/>
+    <general name="rotor/2" class="thrust" site="thrust2" gear="0 0 1 0 0  .02"/>
+    <general name="rotor/3" class="thrust" site="thrust3" gear="0 0 1 0 0 -.02"/>
+    <general name="rotor/4" class="thrust" site="thrust4" gear="0 0 1 0 0  .02"/>
   </actuator>
 
   <sensor>
