@@ -139,6 +139,7 @@ angular_position:
 
 attitude:
   ros__parameters:
+    update_rate: 250
     velocity_controller_name: angular_velocity
     sensor_name: fusion
     gains:
@@ -150,6 +151,7 @@ attitude:
 
 attitude_mode:
   ros__parameters:
+    update_rate: 250
     control_type: orientation
     orientation:
       controller_name: angular_position
