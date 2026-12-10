@@ -1,4 +1,5 @@
 #include <Eigen/Dense>
+#include <algorithm>
 #include <controller_interface/chainable_controller_interface.hpp>
 #include <geometry_msgs/msg/twist.hpp>
 #include <pluginlib/class_list_macros.hpp>
@@ -140,10 +141,11 @@ public:
       ordered_exported_reference_interfaces_[3]->get_optional().value_or(0),  // yaw
     };
 
-    Eigen::ArrayXd w = M * control_input;
+    // thrust, roll and pitch
+    Eigen::ArrayXd w = M.leftCols<3>() * control_input.head<3>();
 
     // enforce a minimum motor speed
-    // This keeps the thrust direction (controls: roll, pitch, yaw) but increase overall thrust
+    // This keeps the thrust direction (controls: roll, pitch) but increase overall thrust
     // (controls: thrust) to satisfy the individual minimum motor speed.
     Eigen::Index w_min_idx;
     const double w_min = w.minCoeff(&w_min_idx);
@@ -157,12 +159,26 @@ public:
     }
 
     // scale motor command range [min_speed, MAX] to [min_speed, 1] (maxmimum of 1)
-    // This reduces thrust direction (controls: roll, pitch, yaw) to reduce individual motor speed.
+    // This reduces thrust direction (controls: roll, pitch) to reduce individual motor speed.
     const double w_max = w.maxCoeff();
     if (w_max > 1)
     {
       w = min_speed + (w - min_speed) * (1 - min_speed) / (w_max - min_speed);
     }
+
+    // Yaw has the lowest priority and only uses the remaining headroom of the motors. All motors
+    // are within [min_speed, 1] at this point and the yaw command is scaled down uniformly until
+    // they stay within this range. This keeps the collective thrust and the roll and pitch torques
+    // unchanged, which a desaturation of the combined commands would not. If a motor is already at
+    // a limit, e.g. after raising the collective thrust to the minimum speed, no yaw torque is
+    // available in the direction that would push this motor beyond its limit.
+    const Eigen::ArrayXd w_yaw = M.col(3) * control_input[3];
+    // headroom in the direction in which yaw moves each motor, relative to the yaw contribution
+    const Eigen::ArrayXd yaw_headroom = (w_yaw > 0).select(1 - w, min_speed - w) / w_yaw;
+    // motors without yaw contribution do not limit the scale
+    const double yaw_scale =
+      std::clamp((w_yaw != 0).select(yaw_headroom, 1.0).minCoeff(), 0.0, 1.0);
+    w += yaw_scale * w_yaw;
 
     RCLCPP_DEBUG_STREAM(get_node()->get_logger(), "w [1]: " << w.transpose());
 
