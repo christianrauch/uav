@@ -47,9 +47,21 @@
     <general name="rotor/4" class="thrust" site="thrust4" gear="0 0 1 0 0  .02"/>
   </actuator>
 
+  <!--
+    IMU noise: zero-mean white Gaussian noise (standard deviation) applied by mujoco_ros2_control
+    on every hardware read, i.e. at the controller_manager update rate fs = 500 Hz.
+
+    Datasheet noise densities of common MEMS IMUs (gyro mdps/√Hz, accel µg/√Hz):
+      ICM-42688-P 2.8 / 70, ICM-20602 4 / 100, ICM-20689 6 / 150, BMI270 8 / 160, BMI088 14 / 230
+    The median part (ICM-20689: 6 mdps/√Hz, 150 µg/√Hz) is used, converted to a per-sample standard
+    deviation over the Nyquist bandwidth: σ = ND · √(fs/2)
+    - gyroscope:     0.006 °/s/√Hz · √250 Hz = 0.0949 °/s = 0.00166 rad/s
+    - accelerometer: 150e-6 · 9.80665 m/s² · √250 Hz = 0.0233 m/s²
+    Update these values if the controller_manager update rate changes.
+  -->
   <sensor>
-    <gyro name="body_gyro" site="imu"/>
-    <accelerometer name="body_accel" site="imu"/>
+    <gyro name="body_gyro" site="imu" noise="0.00166"/>
+    <accelerometer name="body_accel" site="imu" noise="0.0233"/>
     <magnetometer name="body_magnetometer" site="imu"/>
     <framequat name="body_quat" objtype="site" objname="imu"/>
     <framepos name="body_pos" objtype="site" objname="imu"/>
