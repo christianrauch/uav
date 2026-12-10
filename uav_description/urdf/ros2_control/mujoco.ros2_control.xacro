@@ -2,7 +2,7 @@
 <robot xmlns:xacro="http://ros.org/wiki/xacro">
 
   <xacro:macro name="mujoco_ros2_control"
-               params="mujoco_model headless:=false">
+               params="mujoco_model headless:=false camera_track_body:=''">
 
     <xacro:include filename="$(find uav_description)/urdf/interfaces/imu_interface.xacro" />
     <xacro:include filename="$(find uav_description)/urdf/interfaces/magnetometer_interface.xacro" />
@@ -22,6 +22,7 @@
         <plugin>mujoco_ros2_control/MujocoSystemInterface</plugin>
         <param name="mujoco_model">${mujoco_model}</param>
         <param name="headless">${headless}</param>
+        <param name="camera_track_body">${camera_track_body}</param>
       </hardware>
       <xacro:imu name="base_imu" />
       <xacro:magnetometer name="base_imu" />
