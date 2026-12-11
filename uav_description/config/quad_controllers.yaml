@@ -77,7 +77,9 @@ fusion:
   ros__parameters:
     sensor_name: base_imu
     use_magnetometer: false
-    gain: 0.1
+    # Low gain: in flight the accelerometer measures thrust (not gravity) and a high gain pulls
+    # the estimate towards level, which diverges the true attitude under sustained tilt.
+    gain: 0.003
 
 fusion_sensor_broadcaster:
   ros__parameters:
