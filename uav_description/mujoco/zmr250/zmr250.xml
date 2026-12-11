@@ -37,6 +37,9 @@
 
       <site name="imu" pos="0 0 0.02"/>
 
+      <!-- rotor drag acts in the rotor plane -->
+      <site name="drag" pos="0 0 0"/>
+
     </body>
   </worldbody>
 
@@ -45,6 +48,19 @@
     <general name="rotor/2" class="thrust" site="thrust2" gear="0 0 1 0 0  .02"/>
     <general name="rotor/3" class="thrust" site="thrust3" gear="0 0 1 0 0 -.02"/>
     <general name="rotor/4" class="thrust" site="thrust4" gear="0 0 1 0 0  .02"/>
+
+    <!--
+      Linear rotor drag: F_body = -m * diag(dx, dy, 0) * v_body
+      Passive actuators (no control input, zero gain) whose bias force is proportional to the
+      velocity of the 'drag' site along its x / y axis (body frame).
+      Mass-normalised coefficients from Faessler et al., "Differential Flatness of Quadrotor
+      Dynamics Subject to Rotor Drag", RA-L 2018 (0.61 kg quadrotor, 6" propellers, wider than
+      long like this frame): dx 0.425 - 0.544 1/s, dy 0.236 - 0.386 1/s, dz ~ 0.
+      Mean values dx = 0.49 1/s, dy = 0.29 1/s with m = 0.9212 kg (subtree mass of 'zmr250'):
+      biasprm[2] = -m * d. Update these values if the vehicle mass changes.
+    -->
+    <general name="drag/x" site="drag" gear="1 0 0 0 0 0" gainprm="0" biastype="affine" biasprm="0 0 -0.4514"/>
+    <general name="drag/y" site="drag" gear="0 1 0 0 0 0" gainprm="0" biastype="affine" biasprm="0 0 -0.2671"/>
   </actuator>
 
   <!--
