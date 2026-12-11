@@ -1,0 +1,135 @@
+uav::controllers::fusion:
+  sensor_name:
+    type: string
+    read_only: true
+    validation:
+      not_empty<>: null
+    description:
+      "Name of the IMU sensor"
+  drag:
+    x:
+      type: double
+      default_value: 0.49
+      validation:
+        gt_eq<>: 0.0
+      description:
+        "Linear rotor drag coefficient along the body x-axis, mass normalised [1/s]. Drag
+        acceleration = -drag * airspeed. Identify from flight data: lateral accelerometer reading
+        divided by the lateral airspeed."
+    y:
+      type: double
+      default_value: 0.29
+      validation:
+        gt_eq<>: 0.0
+      description:
+        "Linear rotor drag coefficient along the body y-axis, mass normalised [1/s]."
+  process_noise:
+    gyro:
+      type: double
+      default_value: 0.015
+      validation:
+        gt<>: 0.0
+      description:
+        "Gyroscope noise for the covariance prediction [rad/s] (PX4 EKF2_GYR_NOISE)."
+    accel:
+      type: double
+      default_value: 0.35
+      validation:
+        gt<>: 0.0
+      description:
+        "Accelerometer noise for the covariance prediction [m/s^2] (PX4 EKF2_ACC_NOISE)."
+    gyro_bias:
+      type: double
+      default_value: 0.001
+      validation:
+        gt<>: 0.0
+      description:
+        "Gyroscope bias random walk [rad/s^2] (PX4 EKF2_GYR_B_NOISE)."
+    drag_model:
+      type: double
+      default_value: 1.0
+      validation:
+        gt<>: 0.0
+      description:
+        "Uncertainty of the horizontal velocity model (drag model error, gusts) [m/s^2]."
+  measurement_noise:
+    drag:
+      type: double
+      default_value: 1.0
+      validation:
+        gt<>: 0.0
+      description:
+        "Accelerometer x/y noise for the drag measurement [m/s^2] (PX4 EKF2_DRAG_NOISE: 1.6).
+        Increase for strong vibrations."
+    gravity:
+      type: double
+      default_value: 0.5
+      validation:
+        gt<>: 0.0
+      description:
+        "Accelerometer noise for the gravity measurement on ground [m/s^2]."
+    zero_velocity:
+      type: double
+      default_value: 0.1
+      validation:
+        gt<>: 0.0
+      description:
+        "Zero velocity measurement noise on ground [m/s]."
+    vertical_velocity:
+      type: double
+      default_value: 10.0
+      validation:
+        gt<>: 0.0
+      description:
+        "Synthetic zero vertical velocity noise in flight [m/s] (ArduPilot EK3_NOAID_M_NSE)."
+  vertical_velocity_rate:
+    type: double
+    default_value: 5.0
+    validation:
+      gt<>: 0.0
+    description:
+      "Fusion rate of the synthetic zero vertical velocity [Hz]."
+  drag_innovation_gate:
+    type: double
+    default_value: 5.0
+    validation:
+      gt<>: 0.0
+    description:
+      "Innovation consistency gate of the drag measurement [standard deviations]."
+  gyro_bias_limit:
+    type: double
+    default_value: 0.15
+    validation:
+      gt<>: 0.0
+    description:
+      "Gyroscope bias limit [rad/s] (PX4 EKF2_GYR_B_LIM)."
+  alignment_duration:
+    type: double
+    default_value: 1.0
+    validation:
+      gt<>: 0.0
+    description:
+      "Duration of the static alignment at start [s]. The vehicle must be at rest."
+  takeoff:
+    accel_margin:
+      type: double
+      default_value: 0.4
+      validation:
+        gt<>: 0.0
+      description:
+        "Take-off is detected when the filtered specific force exceeds gravity by this margin
+        [m/s^2]."
+    filter_tau:
+      type: double
+      default_value: 0.1
+      validation:
+        gt<>: 0.0
+      description:
+        "Time constant of the specific force low-pass filter for take-off detection [s]."
+    hold_time:
+      type: double
+      default_value: 0.1
+      validation:
+        gt_eq<>: 0.0
+      description:
+        "Time the take-off condition has to hold [s]."

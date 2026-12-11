@@ -81,3 +81,16 @@
     </description>
   </class>
 </library>
+
+<library path="fusion_drag_ekf">
+  <class
+    name="uav/fusion/FusionDragEKF"
+    type="uav::controllers::fusion::FusionDragEKF"
+    base_class_type="controller_interface::ChainableControllerInterface"
+  >
+    <description>
+      gyroscope and accelerometer state estimation (orientation, velocity, gyroscope bias) with a
+      rotor drag model
+    </description>
+  </class>
+</library>

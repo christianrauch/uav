@@ -148,6 +148,30 @@ generate_parameter_library(
   parameters/fusion_madgwick_parameters.yaml
 )
 
+add_library(drag_ekf SHARED
+  src/drag_ekf.cpp
+)
+target_link_libraries(drag_ekf PUBLIC
+  Eigen3::Eigen
+)
+
+add_library(fusion_drag_ekf SHARED
+  src/fusion_drag_ekf.cpp
+)
+target_link_libraries(fusion_drag_ekf PUBLIC
+  fusion_drag_ekf_parameters
+  drag_ekf
+  controller_interface::controller_interface
+  hardware_interface::hardware_interface
+  Eigen3::Eigen
+  urdfdom_headers::urdfdom_headers
+)
+
+generate_parameter_library(
+  fusion_drag_ekf_parameters
+  parameters/fusion_drag_ekf_parameters.yaml
+)
+
 pluginlib_export_plugin_description_file(controller_interface uav_controllers_plugin.xml)
 
 install(TARGETS
@@ -165,6 +189,9 @@ install(TARGETS
   mode_attitude_parameters
   fusion_madgwick
   fusion_madgwick_parameters
+  drag_ekf
+  fusion_drag_ekf
+  fusion_drag_ekf_parameters
   EXPORT ${PROJECT_NAME}Targets
   LIBRARY DESTINATION lib
 )
@@ -187,6 +214,11 @@ if(BUILD_TESTING)
   # disable xmllint
   set(ament_cmake_xmllint_FOUND TRUE)
   ament_lint_auto_find_test_dependencies()
+
+  find_package(ament_cmake_gtest REQUIRED)
+  ament_add_gtest(test_drag_ekf test/test_drag_ekf.cpp)
+  target_link_libraries(test_drag_ekf drag_ekf)
+  target_include_directories(test_drag_ekf PRIVATE src)
 endif()
 
 ament_package()
