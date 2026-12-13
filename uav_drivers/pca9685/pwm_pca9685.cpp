@@ -116,12 +116,14 @@ public:
     // The PRE_SCALE register can only be set when the SLEEP bit of MODE1 register is set to
     // logic 1.
 
-    const uint8_t oldmode = i2c_smbus_read_byte_data(fd, R_MODE1);
-    if (errno != 0)
+    // a negative return value is the error code, errno may be left over from earlier calls
+    const int32_t mode1 = i2c_smbus_read_byte_data(fd, R_MODE1);
+    if (mode1 < 0)
     {
-      RCLCPP_FATAL_STREAM(get_logger(), "Failed to read MODE1 register: " << strerror(errno));
+      RCLCPP_FATAL_STREAM(get_logger(), "Failed to read MODE1 register: " << strerror(-mode1));
       return hardware_interface::CallbackReturn::ERROR;
     }
+    const uint8_t oldmode = mode1;
 
     // clear RESTART bit and set SLEEP bit
     i2c_smbus_write_byte_data(fd, R_MODE1, (oldmode & 0b0111'1111) | 0b0001'0000);
