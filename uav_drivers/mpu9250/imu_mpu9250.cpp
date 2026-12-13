@@ -1,3 +1,4 @@
+#include <chrono>
 #include <pluginlib/class_list_macros.hpp>
 #include <uav_drivers/imu_base.hpp>
 
@@ -193,14 +194,23 @@ private:
 
   bool read_imu_data() override final
   {
-    // read 20 registers with raw values:
+    // The AK8963 provides new magnetometer values at 100 Hz. Reading its 6 bytes in every cycle
+    // takes about a third of the transfer time on the bus, so they are only read when a new sample
+    // can be available and the last values are reported in between. The threshold is slightly
+    // below the 10 ms sample period, to not skip a sample due to timing jitter of the read cycle.
+    static constexpr std::chrono::microseconds mag_read_period{9500};
+    const auto now = std::chrono::steady_clock::now();
+    const bool read_mag = (now - last_mag_read) >= mag_read_period;
+
+    // read 14 or 20 registers with raw values:
     //  - acceleration (3 x 16bit)
     //  - temperature (1 x 16bit)
     //  - gyroscope (3 x 16bit)
-    //  - magnetometer (3 x 16bit)
+    //  - magnetometer (3 x 16bit), optional
     // note: AK8963 register values are little-endian, while MPU9250 values are big-endian
     uint8_t buffer[20];
-    if (i2c_smbus_read_i2c_block_data(fd, R_ACCEL_XOUT_H, sizeof(buffer), buffer) != sizeof(buffer))
+    const uint8_t length = read_mag ? 20 : 14;
+    if (i2c_smbus_read_i2c_block_data(fd, R_ACCEL_XOUT_H, length, buffer) != length)
     {
       RCLCPP_ERROR_STREAM(get_logger(), "Failed to read IMU data");
       return false;
@@ -223,14 +233,19 @@ private:
     }
 
     // parse and convert raw magnetometer values [µT]
-    imu.magnetic_field = {0, 0, 0};
-    for (int i = 0; i < 3; i++)
+    if (read_mag)
     {
-      // little-endian
-      const int16_t raw = (buffer[14 + i * 2 + 1] << 8) | buffer[14 + i * 2];
-      (*imu.magnetic_field)[i] = raw * mag_sensitivity[i];
+      last_mag_read = now;
+      for (int i = 0; i < 3; i++)
+      {
+        // little-endian
+        const int16_t raw = (buffer[14 + i * 2 + 1] << 8) | buffer[14 + i * 2];
+        mag[i] = raw * mag_sensitivity[i];
+      }
+      mag = R_im * mag;
     }
-    imu.magnetic_field = R_im * (*imu.magnetic_field);
+    // the base class converts the reported values in place, hence set them in every cycle
+    imu.magnetic_field = mag;
 
     // parse and convert raw temperature [°C]
     const int16_t raw_temp = (buffer[6] << 8) | buffer[7];
@@ -315,6 +330,10 @@ private:
 
   // magnetometer sensitivity (via the ASA registers)
   std::array<double, 3> mag_sensitivity;  // [µT/LSB]
+
+  // last magnetometer values [µT] and the time they were read
+  Eigen::Vector3d mag = {0, 0, 0};
+  std::chrono::steady_clock::time_point last_mag_read;
 
   // temperature sensor sensitivity
   static constexpr double temp_sensitivity = 333.87;  // [LSB/°C]
