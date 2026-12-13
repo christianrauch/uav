@@ -1,6 +1,7 @@
 #include <fcntl.h>
 #include <linux/i2c-dev.h>
 #include <sys/ioctl.h>
+#include <unistd.h>
 #include <hardware_interface/actuator_interface.hpp>
 #include <hardware_interface/types/hardware_interface_type_values.hpp>
 #include <pluginlib/class_list_macros.hpp>
@@ -65,6 +66,10 @@ public:
     }
 
     rotor_cmds.resize(nrotors);
+
+    // register address of the first channel, followed by the ON/OFF counts of all channels
+    pwm_buf.assign(1 + 4 * nrotors, 0x00);
+    pwm_buf[0] = R_LED0_ON_L;
 
     if (!info_.hardware_parameters.contains("bus"))
     {
@@ -262,15 +267,16 @@ public:
 
       const uint16_t step_off = duty_cycle_step_off(rotor_cmds[i]);
 
-      count_buf[2] = (step_off >> 0) & 0xFF;  // OFF Low Byte (LEDx_OFF_L)
-      count_buf[3] = (step_off >> 8) & 0x1F;  // OFF High Byte (LEDx_OFF_H)
+      // ON count [LEDx_ON_L, LEDx_ON_H] stays 0, the PWM duty cycle always starts at 0
+      pwm_buf[1 + 4 * i + 2] = (step_off >> 0) & 0xFF;  // OFF Low Byte (LEDx_OFF_L)
+      pwm_buf[1 + 4 * i + 3] = (step_off >> 8) & 0x1F;  // OFF High Byte (LEDx_OFF_H)
+    }
 
-      if (
-        i2c_smbus_write_i2c_block_data(
-          fd, R_LED0_ON_L + 4 * i, count_buf.size(), count_buf.data()) < 0)
-      {
-        RCLCPP_ERROR_STREAM(get_logger(), "Failed to write PWM values: " << strerror(errno));
-      }
+    // Write all channels in a single transfer. The register address auto-increments (AI bit in
+    // MODE1). A plain I2C write is not limited to the 32 bytes of an SMBus block write.
+    if (::write(fd, pwm_buf.data(), pwm_buf.size()) != static_cast<ssize_t>(pwm_buf.size()))
+    {
+      RCLCPP_ERROR_STREAM(get_logger(), "Failed to write PWM values: " << strerror(errno));
     }
 
     return hardware_interface::return_type::OK;
@@ -312,6 +318,9 @@ private:
   // buffer for PWM duty cycle ON/OFF counts [LEDx_ON_L, LEDx_ON_H, LEDx_OFF_L, LEDx_OFF_H]
   // ON count [LEDx_ON_L, LEDx_ON_H] is initialised to 0, PWM duty cycle always starts at 0
   std::array<uint8_t, 4> count_buf = {0x00, 0x00, 0x00, 0x00};
+
+  // transfer buffer for all channels: [R_LED0_ON_L, 4 counts of channel 0, channel 1, ...]
+  std::vector<uint8_t> pwm_buf;
 
   // PWM cycle settings
   // At 2ms maximum pulse width, the theoretical PWM frequency is 500Hz. To ensure that the ESC
