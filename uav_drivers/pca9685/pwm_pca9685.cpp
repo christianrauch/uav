@@ -133,18 +133,34 @@ public:
     const uint8_t oldmode = mode1;
 
     // clear RESTART bit and set SLEEP bit
-    i2c_smbus_write_byte_data(fd, R_MODE1, (oldmode & 0b0111'1111) | 0b0001'0000);
+    if (i2c_smbus_write_byte_data(fd, R_MODE1, (oldmode & 0b0111'1111) | 0b0001'0000) < 0)
+    {
+      RCLCPP_FATAL_STREAM(get_logger(), "Failed to set SLEEP bit: " << strerror(errno));
+      return hardware_interface::CallbackReturn::ERROR;
+    }
 
     // set PRE_SCALE
-    i2c_smbus_write_byte_data(fd, R_PRE_SCALE, prescale_value);
+    if (i2c_smbus_write_byte_data(fd, R_PRE_SCALE, prescale_value) < 0)
+    {
+      RCLCPP_FATAL_STREAM(get_logger(), "Failed to set PRE_SCALE register: " << strerror(errno));
+      return hardware_interface::CallbackReturn::ERROR;
+    }
 
     // restart / wake up
     // The SLEEP bit must be logic 0 for at least 500 μs, before a logic 1 is written into the
     // RESTART bit.
-    i2c_smbus_write_byte_data(fd, R_MODE1, oldmode);
+    if (i2c_smbus_write_byte_data(fd, R_MODE1, oldmode) < 0)
+    {
+      RCLCPP_FATAL_STREAM(get_logger(), "Failed to clear SLEEP bit: " << strerror(errno));
+      return hardware_interface::CallbackReturn::ERROR;
+    }
     usleep(5000);
     // set RESTART bit to 1
-    i2c_smbus_write_byte_data(fd, R_MODE1, oldmode | 0x80);
+    if (i2c_smbus_write_byte_data(fd, R_MODE1, oldmode | 0x80) < 0)
+    {
+      RCLCPP_FATAL_STREAM(get_logger(), "Failed to set RESTART bit: " << strerror(errno));
+      return hardware_interface::CallbackReturn::ERROR;
+    }
 
     RCLCPP_INFO_STREAM(
       get_logger(), "Initialised PCA9685 at I2C address " << hex(A_PCA9685) << " with "
