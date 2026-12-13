@@ -1,6 +1,9 @@
 <mujoco model="ZMR250 scene">
   <include file="zmr250.xml"/>
 
+  <!-- step the physics at the 1 kHz update rate of the controller manager -->
+  <option timestep="0.001"/>
+
   <statistic center="0 0 0.1" extent="0.6" meansize=".05"/>
 
   <default>
