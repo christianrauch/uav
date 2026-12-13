@@ -27,37 +27,75 @@ std::string hex(const uint8_t value)
 class MPU9250 : public IMUInterfaceBase
 {
 private:
-  uint8_t AK8963_read_reg(uint8_t reg)
+  // returns the register value, or a negative value on error
+  int32_t AK8963_read_reg(uint8_t reg)
   {
     // set I2C_SLV0_RNW to 1 (read); set I2C_ID_0 to address of AK8963
-    i2c_smbus_write_byte_data(fd, R_I2C_SLV0_ADDR, 0x80 | A_AK8963);
+    if (i2c_smbus_write_byte_data(fd, R_I2C_SLV0_ADDR, 0x80 | A_AK8963) < 0)
+    {
+      RCLCPP_ERROR_STREAM(get_logger(), "Failed to set AK8963 read address: " << strerror(errno));
+      return -1;
+    }
 
     // set I2C_SLV0_REG to 'reg' register of AK8963
-    i2c_smbus_write_byte_data(fd, R_I2C_SLV0_REG, reg);
+    if (i2c_smbus_write_byte_data(fd, R_I2C_SLV0_REG, reg) < 0)
+    {
+      RCLCPP_ERROR_STREAM(get_logger(), "Failed to set AK8963 register: " << strerror(errno));
+      return -1;
+    }
 
     // set I2C_SLV0_EN; read 1 register
-    i2c_smbus_write_byte_data(fd, R_I2C_SLV0_CTRL, 0b10000000 | 1);
+    if (i2c_smbus_write_byte_data(fd, R_I2C_SLV0_CTRL, 0b10000000 | 1) < 0)
+    {
+      RCLCPP_ERROR_STREAM(get_logger(), "Failed to enable AK8963 read: " << strerror(errno));
+      return -1;
+    }
 
     usleep(1000);
 
-    return i2c_smbus_read_byte_data(fd, R_EXT_SENS_DATA_00);
+    int32_t val;
+    if ((val = i2c_smbus_read_byte_data(fd, R_EXT_SENS_DATA_00)) < 0)
+    {
+      RCLCPP_ERROR_STREAM(
+        get_logger(), "Failed to read AK8963 register " << hex(reg) << ": " << strerror(-val));
+    }
+
+    return val;
   }
 
-  void AK8963_write_reg(uint8_t reg, uint8_t value)
+  bool AK8963_write_reg(uint8_t reg, uint8_t value)
   {
     // set I2C_SLV0_RNW to 0 (write); set I2C_ID_0 to address of AK8963
-    i2c_smbus_write_byte_data(fd, R_I2C_SLV0_ADDR, 0x00 | A_AK8963);
+    if (i2c_smbus_write_byte_data(fd, R_I2C_SLV0_ADDR, 0x00 | A_AK8963) < 0)
+    {
+      RCLCPP_ERROR_STREAM(get_logger(), "Failed to set AK8963 write address: " << strerror(errno));
+      return false;
+    }
 
     // set I2C_SLV0_REG to 'reg' register of AK8963
-    i2c_smbus_write_byte_data(fd, R_I2C_SLV0_REG, reg);
+    if (i2c_smbus_write_byte_data(fd, R_I2C_SLV0_REG, reg) < 0)
+    {
+      RCLCPP_ERROR_STREAM(get_logger(), "Failed to set AK8963 register: " << strerror(errno));
+      return false;
+    }
 
     // set value to data out (DO) register
-    i2c_smbus_write_byte_data(fd, R_I2C_SLV0_DO, value);
+    if (i2c_smbus_write_byte_data(fd, R_I2C_SLV0_DO, value) < 0)
+    {
+      RCLCPP_ERROR_STREAM(get_logger(), "Failed to set AK8963 data: " << strerror(errno));
+      return false;
+    }
 
     // set I2C_SLV0_EN; write 1 register
-    i2c_smbus_write_byte_data(fd, R_I2C_SLV0_CTRL, 0b10000000 | 1);
+    if (i2c_smbus_write_byte_data(fd, R_I2C_SLV0_CTRL, 0b10000000 | 1) < 0)
+    {
+      RCLCPP_ERROR_STREAM(get_logger(), "Failed to enable AK8963 write: " << strerror(errno));
+      return false;
+    }
 
     usleep(1000);
+
+    return true;
   }
 
   bool init_driver() override final
@@ -96,7 +134,11 @@ private:
       std::hex << "Found MPU9250 (" << hex(V_IAM_MPU) << ") at address " << hex(A_MPU6050));
 
     // reset, set H_RESET bit
-    i2c_smbus_write_byte_data(fd, R_PWR_MGMT_1, 0b10000000);
+    if (i2c_smbus_write_byte_data(fd, R_PWR_MGMT_1, 0b10000000) < 0)
+    {
+      RCLCPP_ERROR_STREAM(get_logger(), "Failed to reset MPU9250: " << strerror(errno));
+      return false;
+    }
     usleep(1000);
 
     // set sample rate divider to 0 (1kHz)
@@ -129,13 +171,23 @@ private:
     }
 
     // use MPU9250 as I2C master to read AK8963 magnetometer directly
-    i2c_smbus_write_byte_data(fd, R_USER_CTRL, 0b00100000);  // set I2C_MST_EN to 1
-    i2c_smbus_write_byte_data(fd, R_I2C_MST_CTRL, 13);  // set I2C_MST_CLK to 13: 8MHz/20 = 400kHz
+    // set I2C_MST_EN to 1
+    if (i2c_smbus_write_byte_data(fd, R_USER_CTRL, 0b00100000) < 0)
+    {
+      RCLCPP_ERROR_STREAM(get_logger(), "Failed to enable I2C master: " << strerror(errno));
+      return false;
+    }
+    // set I2C_MST_CLK to 13: 8MHz/20 = 400kHz
+    if (i2c_smbus_write_byte_data(fd, R_I2C_MST_CTRL, 13) < 0)
+    {
+      RCLCPP_ERROR_STREAM(get_logger(), "Failed to set I2C master clock: " << strerror(errno));
+      return false;
+    }
 
     usleep(1000);
 
     // check for AK8963 presence
-    const uint8_t AK8963_id = AK8963_read_reg(R_WIA);
+    const int32_t AK8963_id = AK8963_read_reg(R_WIA);
     if (AK8963_id != V_IAM_AK8963)
     {
       RCLCPP_ERROR_STREAM(get_logger(), "Could not find AK8963");
@@ -146,18 +198,36 @@ private:
       get_logger(), "Found AK8963 (" << hex(V_IAM_AK8963) << ") at address " << hex(A_AK8963));
 
     // soft reset AK8963 via SRST bit in CNTL2 register
-    AK8963_write_reg(R_CNTL2, 0x01);
+    if (!AK8963_write_reg(R_CNTL2, 0x01))
+    {
+      return false;
+    }
 
     // configure magnetometer
     // set to continuous measurement mode 2 (MODE: 0b0110, 100 Hz) with 16-bit output (BIT: 1)
     constexpr uint8_t MODE = 0b0110;
     constexpr uint8_t BIT = 0b1;
-    AK8963_write_reg(R_CNTL1, (BIT << 4) | MODE);
+    if (!AK8963_write_reg(R_CNTL1, (BIT << 4) | MODE))
+    {
+      return false;
+    }
 
     // read sensitivity adjustment values
-    const uint8_t asa_x = AK8963_read_reg(R_ASAX);
-    const uint8_t asa_y = AK8963_read_reg(R_ASAY);
-    const uint8_t asa_z = AK8963_read_reg(R_ASAZ);
+    const int32_t asa_x = AK8963_read_reg(R_ASAX);
+    if (asa_x < 0)
+    {
+      return false;
+    }
+    const int32_t asa_y = AK8963_read_reg(R_ASAY);
+    if (asa_y < 0)
+    {
+      return false;
+    }
+    const int32_t asa_z = AK8963_read_reg(R_ASAZ);
+    if (asa_z < 0)
+    {
+      return false;
+    }
 
     // calculate magnetometer sensitivity
     constexpr double range = 2 * 4912;  // ± 4912 µT
@@ -170,26 +240,49 @@ private:
 
     // set the MPU I2C master to continuously read magnetometer registers
     // set I2C_SLV0_RNW to 1 (read); set I2C_ID_0 to address of AK8963
-    i2c_smbus_write_byte_data(fd, R_I2C_SLV0_ADDR, 0x80 | A_AK8963);
+    if (i2c_smbus_write_byte_data(fd, R_I2C_SLV0_ADDR, 0x80 | A_AK8963) < 0)
+    {
+      RCLCPP_ERROR_STREAM(
+        get_logger(), "Failed to set magnetometer read address: " << strerror(errno));
+      return false;
+    }
     // set I2C_SLV0_REG to HXL register of AK8963
-    i2c_smbus_write_byte_data(fd, R_I2C_SLV0_REG, R_HXL);
+    if (i2c_smbus_write_byte_data(fd, R_I2C_SLV0_REG, R_HXL) < 0)
+    {
+      RCLCPP_ERROR_STREAM(get_logger(), "Failed to set magnetometer register: " << strerror(errno));
+      return false;
+    }
     // set I2C_SLV0_EN; read 7 registers [HXL, HXH, HYL, HYH, HZL, HZH, ST2] at sample rate
     // When reading in "continuous measurement" mode, the ST2 register has to be read at the end.
-    i2c_smbus_write_byte_data(fd, R_I2C_SLV0_CTRL, 0b10000111);
+    if (i2c_smbus_write_byte_data(fd, R_I2C_SLV0_CTRL, 0b10000111) < 0)
+    {
+      RCLCPP_ERROR_STREAM(get_logger(), "Failed to enable magnetometer read: " << strerror(errno));
+      return false;
+    }
 
     return true;
   }
 
   bool deinit_driver() override final
   {
+    bool ok = true;
+
     // disable I2C master, clear I2C_MST_EN bit
-    i2c_smbus_write_byte_data(fd, R_USER_CTRL, 0x00);
+    if (i2c_smbus_write_byte_data(fd, R_USER_CTRL, 0x00) < 0)
+    {
+      RCLCPP_ERROR_STREAM(get_logger(), "Failed to disable I2C master: " << strerror(errno));
+      ok = false;
+    }
     // enter sleep mode, set SLEEP bit
-    i2c_smbus_write_byte_data(fd, R_PWR_MGMT_1, 0b01000000);
+    if (i2c_smbus_write_byte_data(fd, R_PWR_MGMT_1, 0b01000000) < 0)
+    {
+      RCLCPP_ERROR_STREAM(get_logger(), "Failed to set MPU9250 to sleep: " << strerror(errno));
+      ok = false;
+    }
 
     close(fd);
 
-    return true;
+    return ok;
   }
 
   bool read_imu_data() override final
