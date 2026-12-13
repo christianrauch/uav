@@ -4,7 +4,9 @@
 #include <unistd.h>
 #include <hardware_interface/actuator_interface.hpp>
 #include <hardware_interface/types/hardware_interface_type_values.hpp>
+#include <optional>
 #include <pluginlib/class_list_macros.hpp>
+#include <tuple>
 #include <vector>
 
 extern "C"
@@ -247,15 +249,15 @@ public:
   hardware_interface::return_type read(
     const rclcpp::Time & /*time*/, const rclcpp::Duration & /*period*/) override
   {
-    bool status_ok = true;
-
+    // The state interfaces are only updated if their lock is free. A state interface that is
+    // currently accessed by another thread keeps its last value until the next cycle.
     for (size_t i = 0; i < nrotors; ++i)
     {
-      status_ok &= rotor_state_vel_ifaces[i]->set_value<double>(rotor_cmds[i]);
-      status_ok &= rotor_state_pos_ifaces[i]->set_value<double>(0);
+      std::ignore = rotor_state_vel_ifaces[i]->set_value<double>(rotor_cmds[i]);
+      std::ignore = rotor_state_pos_ifaces[i]->set_value<double>(0);
     }
 
-    return hardware_interface::return_type(!status_ok);
+    return hardware_interface::return_type::OK;
   }
 
   hardware_interface::return_type write(
@@ -263,7 +265,11 @@ public:
   {
     for (size_t i = 0; i < nrotors; ++i)
     {
-      rotor_cmds[i] = rotor_cmd_ifaces[i]->get_optional().value_or(0);
+      // keep the last command if the command interface is currently accessed by another thread
+      if (const std::optional<double> cmd = rotor_cmd_ifaces[i]->get_optional())
+      {
+        rotor_cmds[i] = *cmd;
+      }
 
       const uint16_t step_off = duty_cycle_step_off(rotor_cmds[i]);
 
