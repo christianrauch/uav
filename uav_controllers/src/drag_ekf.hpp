@@ -12,7 +12,9 @@ namespace uav::estimation
  *   q   : orientation of the body frame w.r.t. a gravity-aligned world frame (z up)
  *   v   : velocity relative to the air, expressed in the body frame [m/s]
  *   b_g : gyroscope bias [rad/s]
- * and the 9-dimensional error state [δθ, δv, δb_g] with R = R̂ Exp(δθ) (body-frame attitude error).
+ *   d   : linear rotor drag coefficients d_x, d_y [1/s]
+ * and the 11-dimensional error state [δθ, δv, δb_g, δd] with R = R̂ Exp(δθ) (body-frame attitude
+ * error).
  *
  * Ground phase (until take-off is detected):
  *   The vehicle is at rest. The accelerometer measures the reaction to gravity and the velocity is
@@ -32,6 +34,13 @@ namespace uav::estimation
  *   uncertainty (as the ArduPilot EKF3 synthetic measurements without aiding) bounds its drift
  *   without affecting the attitude.
  *
+ * Drag coefficients:
+ *   The coefficients are either fixed or estimated online, starting from a generic value. They are
+ *   observable during manoeuvres: after an attitude change, which the gyroscope measures, the x/y
+ *   specific force settles to the new tilt with the time constant 1/d. With zero coefficients and
+ *   no online estimation, the drag fusion is disabled and the attitude in flight relies on the
+ *   gyroscope and the bias estimated on ground (as PX4 EKF2 without aiding).
+ *
  * The heading (yaw) is not observable without a magnetometer and is initialised to zero.
  */
 class DragEKF
@@ -39,9 +48,17 @@ class DragEKF
 public:
   struct Parameters
   {
-    // linear rotor drag coefficients, mass normalised [1/s]
-    double drag_x = 0.49;
-    double drag_y = 0.29;
+    // linear rotor drag coefficients, mass normalised [1/s]; initial values if estimated online,
+    // zero (and estimate_drag = false) disables the drag fusion
+    double drag_x = 0.4;
+    double drag_y = 0.4;
+
+    // online drag coefficient estimation
+    bool estimate_drag = true;
+    double drag_std = 0.3;     // initial standard deviation [1/s]
+    double drag_walk = 0.002;  // random walk [1/s/√s]
+    double drag_min = 0.05;    // [1/s]
+    double drag_max = 2.0;     // [1/s]
 
     // process noise (PX4 EKF2 / ArduPilot EKF3 defaults)
     double gyro_noise = 0.015;       // [rad/s]
@@ -58,6 +75,10 @@ public:
 
     // innovation gate for the drag measurement [standard deviations]
     double drag_innovation_gate = 5.0;
+
+    // the drag measurement averages the accelerometer over the fusion period, which suppresses
+    // vibrations (as the down-sampled drag fusion of PX4 EKF2); 0: fuse every sample [Hz]
+    double drag_fusion_rate = 50.0;
 
     // gyroscope bias limit [rad/s]
     double gyro_bias_limit = 0.15;
@@ -115,23 +136,30 @@ public:
   /// gyroscope bias [rad/s]
   const Vector3 & gyro_bias() const { return b_g_; }
 
+  /// linear rotor drag coefficients d_x, d_y [1/s]
+  const Eigen::Vector2d & drag() const { return d_; }
+
   /// error-state covariance
-  const Eigen::Matrix<double, 9, 9> & covariance() const { return P_; }
+  const Eigen::Matrix<double, 11, 11> & covariance() const { return P_; }
 
   static constexpr double gravity = 9.80665;
 
 private:
-  using Matrix9 = Eigen::Matrix<double, 9, 9>;
+  static constexpr int N = 11;
+  using MatrixN = Eigen::Matrix<double, N, N>;
+
+  bool drag_enabled() const;
+  void init_drag();
 
   void predict(const Vector3 & accel, double dt);
 
   template <int M>
   bool correct(
-    const Eigen::Matrix<double, M, 9> & H, const Eigen::Matrix<double, M, 1> & residual,
-    const Eigen::Matrix<double, M, M> & R_noise, bool attitude_and_bias = true);
+    const Eigen::Matrix<double, M, N> & H, const Eigen::Matrix<double, M, 1> & residual,
+    const Eigen::Matrix<double, M, M> & R_noise, bool velocity_only = false);
 
   void fuse_ground(const Vector3 & accel);
-  void fuse_drag(const Vector3 & accel);
+  void fuse_drag(const Eigen::Vector2d & accel_xy);
   void fuse_vertical_velocity();
   void detect_takeoff(const Vector3 & accel, double dt);
 
@@ -141,7 +169,8 @@ private:
   Quaternion q_ = Quaternion::Identity();
   Vector3 v_ = Vector3::Zero();
   Vector3 b_g_ = Vector3::Zero();
-  Matrix9 P_ = Matrix9::Identity();
+  Eigen::Vector2d d_ = Eigen::Vector2d::Zero();
+  MatrixN P_ = MatrixN::Identity();
 
   Vector3 angular_velocity_ = Vector3::Zero();
 
@@ -162,6 +191,11 @@ private:
 
   // vertical velocity fusion timer
   double vertical_velocity_time_ = 0;
+
+  // drag measurement averaging
+  Eigen::Vector2d drag_accel_sum_ = Eigen::Vector2d::Zero();
+  int drag_samples_ = 0;
+  double drag_time_ = 0;
 };
 
 /// quaternion with zero yaw whose body z-axis is aligned with the measured specific force

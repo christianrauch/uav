@@ -182,6 +182,8 @@ public:
       v.x(), v.y(), v.z(),
       // gyroscope bias
       b.x(), b.y(), b.z(),
+      // linear rotor drag coefficients
+      filter.drag().x(), filter.drag().y(),
       // filter status
       filter.initialised() ? 1.0 : 0.0, filter.in_air() ? 1.0 : 0.0};
     static_assert(std::size(values) == std::size(state_interface_names));
@@ -202,6 +204,11 @@ private:
     estimation::DragEKF::Parameters p;
     p.drag_x = params.drag.x;
     p.drag_y = params.drag.y;
+    p.estimate_drag = params.drag.estimate;
+    p.drag_std = params.drag.std;
+    p.drag_walk = params.drag.walk;
+    p.drag_min = params.drag.min;
+    p.drag_max = params.drag.max;
     p.gyro_noise = params.process_noise.gyro;
     p.accel_noise = params.process_noise.accel;
     p.gyro_bias_noise = params.process_noise.gyro_bias;
@@ -212,6 +219,7 @@ private:
     p.vertical_velocity_noise = params.measurement_noise.vertical_velocity;
     p.vertical_velocity_rate = params.vertical_velocity_rate;
     p.drag_innovation_gate = params.drag_innovation_gate;
+    p.drag_fusion_rate = params.drag_fusion_rate;
     p.gyro_bias_limit = params.gyro_bias_limit;
     p.alignment_duration = params.alignment_duration;
     p.takeoff_accel_margin = params.takeoff.accel_margin;
@@ -220,7 +228,7 @@ private:
     return p;
   }
 
-  static constexpr std::array<std::string_view, 18> state_interface_names = {
+  static constexpr std::array<std::string_view, 20> state_interface_names = {
     // gyroscope
     "angular_velocity.x",
     "angular_velocity.y",
@@ -242,6 +250,9 @@ private:
     "gyro_bias.x",
     "gyro_bias.y",
     "gyro_bias.z",
+    // linear rotor drag coefficients
+    "drag.x",
+    "drag.y",
     // status
     "initialised",
     "in_air",
