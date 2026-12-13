@@ -12,11 +12,15 @@ controller_manager:
     rotor_forward:
       type: forward_command_controller/ForwardCommandController
 
-    fusion:
-      type: uav/fusion/FusionMadgwick
+    state_estimator:
+      type: uav/fusion/FusionDragEKF
 
-    fusion_sensor_broadcaster:
+    state_estimator_broadcaster:
       type: imu_sensor_broadcaster/IMUSensorBroadcaster
+
+    # alternative state estimator (orientation only)
+    fusion_madgwick:
+      type: uav/fusion/FusionMadgwick
 
     pose_broadcaster:
       type: pose_broadcaster/PoseBroadcaster
@@ -73,19 +77,28 @@ rotor_forward:
     ]
     interface_name: "velocity"
 
-fusion:
+state_estimator:
+  ros__parameters:
+    sensor_name: base_imu
+    # linear rotor drag coefficients [1/s], estimated online from a generic initial value
+    drag:
+      estimate: true
+      x: 0.4
+      y: 0.4
+
+state_estimator_broadcaster:
+  ros__parameters:
+    update_rate: 100
+    frame_id: base_link
+    sensor_name: state_estimator
+
+fusion_madgwick:
   ros__parameters:
     sensor_name: base_imu
     use_magnetometer: false
     # Low gain: in flight the accelerometer measures thrust (not gravity) and a high gain pulls
     # the estimate towards level, which diverges the true attitude under sustained tilt.
     gain: 0.003
-
-fusion_sensor_broadcaster:
-  ros__parameters:
-    update_rate: 100
-    frame_id: base_link
-    sensor_name: fusion
 
 pose_broadcaster:
   ros__parameters:
@@ -111,7 +124,7 @@ control_allocation:
 angular_velocity:
   ros__parameters:
     mixer: control_allocation
-    sensor_name: fusion
+    sensor_name: state_estimator
     # https://en.wikipedia.org/wiki/Ziegler–Nichols_method
     # Kp = 0.2 * Ku
     # Ki = 0.4 * Ku / Tu
@@ -132,7 +145,7 @@ angular_position:
   ros__parameters:
     update_rate: 250
     velocity_controller_name: angular_velocity
-    sensor_name: fusion
+    sensor_name: state_estimator
     gains:
       tau: 0.2
       roll.p: 0.4
@@ -143,7 +156,7 @@ attitude:
   ros__parameters:
     update_rate: 250
     velocity_controller_name: angular_velocity
-    sensor_name: fusion
+    sensor_name: state_estimator
     gains:
       roll.p: 2.
       roll.d: 0.01
@@ -157,7 +170,7 @@ attitude_mode:
     control_type: orientation
     orientation:
       controller_name: angular_position
-      sensor_name: fusion
+      sensor_name: state_estimator
 
     mixer: control_allocation
     rpyt_channels: [2, 3, 4, 1]
