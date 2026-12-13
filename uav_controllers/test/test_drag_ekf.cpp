@@ -129,7 +129,12 @@ TEST(DragEKF, TracksSustainedTiltInFlight)
   // sustained tilt, since the specific force of thrust and drag is not aligned with gravity
   // until the drag balances the tilted thrust.
   Multirotor mr;
-  DragEKF ekf;
+  // known drag coefficients (online estimation: EstimatesDragCoefficientsOnline)
+  DragEKF::Parameters p;
+  p.drag_x = mr.drag.x();
+  p.drag_y = mr.drag.y();
+  p.estimate_drag = false;
+  DragEKF ekf(p);
   fly(mr, ekf, Vector3d::Zero(), 2);
   take_off(mr, ekf);
 
@@ -167,6 +172,49 @@ TEST(DragEKF, CorrectsTiltErrorAndGyroBiasChangeInFlight)
   EXPECT_LT(max_error, 4 * deg);
   EXPECT_LT(tilt_error(mr.q, ekf.orientation()), 0.5 * deg);
   EXPECT_LT((ekf.gyro_bias() - mr.gyro_bias).head<2>().norm(), 0.15 * deg);
+}
+
+TEST(DragEKF, EstimatesDragCoefficientsOnline)
+{
+  // the vehicle's drag differs from the generic initial value
+  Multirotor mr;
+  DragEKF::Parameters p;
+  p.drag_x = 0.15;
+  p.drag_y = 0.15;
+  p.estimate_drag = true;
+  DragEKF ekf(p);
+  fly(mr, ekf, Vector3d::Zero(), 2);
+  take_off(mr, ekf);
+
+  double max_error = 0;
+  for (int i = 0; i < 12; i++)
+  {
+    fly(mr, ekf, Vector3d((i % 2 ? -15 : 15) * deg, (i % 3 - 1) * 10 * deg, 30 * deg), 1);
+    fly(mr, ekf, Vector3d::Zero(), 4, i >= 6 ? &max_error : nullptr);
+  }
+
+  EXPECT_NEAR(ekf.drag().x(), mr.drag.x(), 0.25 * mr.drag.x());
+  EXPECT_NEAR(ekf.drag().y(), mr.drag.y(), 0.25 * mr.drag.y());
+  EXPECT_LT(max_error, 1 * deg);
+}
+
+TEST(DragEKF, WithoutDragFusionKeepsTheAttitudeFromTheGyroscope)
+{
+  Multirotor mr;
+  DragEKF::Parameters p;
+  p.drag_x = 0;
+  p.drag_y = 0;
+  p.estimate_drag = false;
+  DragEKF ekf(p);
+  fly(mr, ekf, Vector3d::Zero(), 2);
+  take_off(mr, ekf);
+
+  double max_error = 0;
+  fly(mr, ekf, Vector3d(20 * deg, 0, 0), 1, &max_error);
+  fly(mr, ekf, Vector3d::Zero(), 10, &max_error);
+
+  EXPECT_LT(max_error, 0.2 * deg);
+  EXPECT_EQ(ekf.drag(), Eigen::Vector2d::Zero());
 }
 
 TEST(DragEKF, StableInFreeFall)

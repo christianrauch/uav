@@ -41,13 +41,37 @@ DragEKF::DragEKF() : p_(Parameters{}) {}
 
 DragEKF::DragEKF(const Parameters & parameters) : p_(parameters) {}
 
-void DragEKF::set_parameters(const Parameters & parameters) { p_ = parameters; }
+void DragEKF::set_parameters(const Parameters & parameters)
+{
+  const bool restart_drag = parameters.estimate_drag != p_.estimate_drag ||
+                            parameters.drag_x != p_.drag_x || parameters.drag_y != p_.drag_y;
+  p_ = parameters;
+  if (initialised_ && restart_drag)
+  {
+    init_drag();
+  }
+}
+
+bool DragEKF::drag_enabled() const { return p_.estimate_drag || (d_.array() > 0).any(); }
+
+void DragEKF::init_drag()
+{
+  d_ << p_.drag_x, p_.drag_y;
+  P_.block<2, N>(9, 0).setZero();
+  P_.block<N, 2>(0, 9).setZero();
+  if (p_.estimate_drag)
+  {
+    d_ = d_.cwiseMax(p_.drag_min).cwiseMin(p_.drag_max);
+    P_.block<2, 2>(9, 9).diagonal().setConstant(p_.drag_std * p_.drag_std);
+  }
+}
 
 void DragEKF::reset()
 {
   q_ = Quaternion::Identity();
   v_.setZero();
   b_g_.setZero();
+  d_.setZero();
   P_.setIdentity();
   angular_velocity_.setZero();
   initialised_ = false;
@@ -60,6 +84,9 @@ void DragEKF::reset()
   accel_norm_filter_init_ = false;
   takeoff_time_ = 0;
   vertical_velocity_time_ = 0;
+  drag_accel_sum_.setZero();
+  drag_samples_ = 0;
+  drag_time_ = 0;
 }
 
 void DragEKF::update(const Vector3 & gyro, const Vector3 & accel, double dt)
@@ -89,11 +116,12 @@ void DragEKF::update(const Vector3 & gyro, const Vector3 & accel, double dt)
     b_g_ = align_gyro_ / align_samples_;
     v_.setZero();
     P_.setZero();
-    P_.diagonal() << Vector3(
+    P_.diagonal().head<9>() << Vector3(
       std::pow(p_.initial_tilt_std, 2), std::pow(p_.initial_tilt_std, 2),
       std::pow(p_.initial_yaw_std, 2)),
       Vector3::Constant(std::pow(p_.initial_velocity_std, 2)),
       Vector3::Constant(std::pow(p_.initial_gyro_bias_std, 2));
+    init_drag();
     initialised_ = true;
     return;
   }
@@ -105,7 +133,19 @@ void DragEKF::update(const Vector3 & gyro, const Vector3 & accel, double dt)
 
   if (in_air_)
   {
-    fuse_drag(accel);
+    if (drag_enabled())
+    {
+      drag_accel_sum_ += accel.head<2>();
+      drag_samples_++;
+      drag_time_ += dt;
+      if (p_.drag_fusion_rate <= 0 || drag_time_ >= 1.0 / p_.drag_fusion_rate)
+      {
+        fuse_drag(drag_accel_sum_ / drag_samples_);
+        drag_accel_sum_.setZero();
+        drag_samples_ = 0;
+        drag_time_ = 0;
+      }
+    }
     vertical_velocity_time_ += dt;
     if (vertical_velocity_time_ >= 1.0 / p_.vertical_velocity_rate)
     {
@@ -119,6 +159,10 @@ void DragEKF::update(const Vector3 & gyro, const Vector3 & accel, double dt)
   }
 
   b_g_ = b_g_.cwiseMax(-p_.gyro_bias_limit).cwiseMin(p_.gyro_bias_limit);
+  if (p_.estimate_drag)
+  {
+    d_ = d_.cwiseMax(p_.drag_min).cwiseMin(p_.drag_max);
+  }
 }
 
 void DragEKF::detect_takeoff(const Vector3 & accel, double dt)
@@ -151,8 +195,8 @@ void DragEKF::predict(const Vector3 & accel, double dt)
   Vector3 velocity_noise;
   if (in_air_)
   {
-    specific_force << -p_.drag_x * v_.x(), -p_.drag_y * v_.y(), accel.z();
-    A_vv.diagonal() -= Vector3(p_.drag_x, p_.drag_y, 0);
+    specific_force << -d_.x() * v_.x(), -d_.y() * v_.y(), accel.z();
+    A_vv.diagonal() -= Vector3(d_.x(), d_.y(), 0);
     velocity_noise << p_.drag_model_noise, p_.drag_model_noise, p_.accel_noise;
   }
   else
@@ -164,17 +208,23 @@ void DragEKF::predict(const Vector3 & accel, double dt)
   const Vector3 v_dot = -w.cross(v_) + g_b + specific_force;
 
   // error-state transition F = I + A dt
-  Matrix9 F = Matrix9::Identity();
+  MatrixN F = MatrixN::Identity();
   F.block<3, 3>(0, 0) -= skew(w) * dt;
   F.block<3, 3>(0, 6) = -Eigen::Matrix3d::Identity() * dt;
   F.block<3, 3>(3, 0) = skew(g_b) * dt;
   F.block<3, 3>(3, 3) += A_vv * dt;
   F.block<3, 3>(3, 6) = -skew(v_) * dt;
 
-  Matrix9 Q = Matrix9::Zero();
-  Q.diagonal() << Vector3::Constant(p_.gyro_noise * p_.gyro_noise * dt),
+  MatrixN Q = MatrixN::Zero();
+  Q.diagonal().head<9>() << Vector3::Constant(p_.gyro_noise * p_.gyro_noise * dt),
     velocity_noise.cwiseAbs2() * dt,
     Vector3::Constant(p_.gyro_bias_noise * p_.gyro_bias_noise * dt);
+  if (in_air_ && p_.estimate_drag)
+  {
+    F(3, 9) = -v_.x() * dt;
+    F(4, 10) = -v_.y() * dt;
+    Q.diagonal().tail<2>().setConstant(p_.drag_walk * p_.drag_walk * dt);
+  }
 
   // nominal state
   v_ += v_dot * dt;
@@ -186,32 +236,33 @@ void DragEKF::predict(const Vector3 & accel, double dt)
 
 template <int M>
 bool DragEKF::correct(
-  const Eigen::Matrix<double, M, 9> & H, const Eigen::Matrix<double, M, 1> & residual,
-  const Eigen::Matrix<double, M, M> & R_noise, bool attitude_and_bias)
+  const Eigen::Matrix<double, M, N> & H, const Eigen::Matrix<double, M, 1> & residual,
+  const Eigen::Matrix<double, M, M> & R_noise, bool velocity_only)
 {
   const Eigen::Matrix<double, M, M> S = H * P_ * H.transpose() + R_noise;
-  Eigen::Matrix<double, 9, M> K = P_ * H.transpose() * S.inverse();
+  Eigen::Matrix<double, N, M> K = P_ * H.transpose() * S.inverse();
   if (!K.allFinite())
   {
     return false;
   }
-  if (!attitude_and_bias)
+  if (velocity_only)
   {
     K.template topRows<3>().setZero();
-    K.template bottomRows<3>().setZero();
+    K.template bottomRows<N - 6>().setZero();
   }
 
-  const Eigen::Matrix<double, 9, 1> dx = K * residual;
+  const Eigen::Matrix<double, N, 1> dx = K * residual;
 
-  // Joseph form
-  const Matrix9 IKH = Matrix9::Identity() - K * H;
+  // Joseph form (valid for the masked gain)
+  const MatrixN IKH = MatrixN::Identity() - K * H;
   P_ = IKH * P_ * IKH.transpose() + K * R_noise * K.transpose();
   P_ = 0.5 * (P_ + P_.transpose());
 
   // inject the error state
   q_ = (q_ * quat_exp(dx.template head<3>())).normalized();
   v_ += dx.template segment<3>(3);
-  b_g_ += dx.template tail<3>();
+  b_g_ += dx.template segment<3>(6);
+  d_ += dx.template tail<2>();
   return true;
 }
 
@@ -220,7 +271,7 @@ void DragEKF::fuse_ground(const Vector3 & accel)
   // at rest: specific force = -gravity (in the body frame), velocity = 0
   const Vector3 g_b = q_.toRotationMatrix().transpose() * Vector3(0, 0, -gravity);
 
-  Eigen::Matrix<double, 6, 9> H = Eigen::Matrix<double, 6, 9>::Zero();
+  Eigen::Matrix<double, 6, N> H = Eigen::Matrix<double, 6, N>::Zero();
   H.block<3, 3>(0, 0) = -skew(g_b);
   H.block<3, 3>(3, 3).setIdentity();
 
@@ -234,20 +285,23 @@ void DragEKF::fuse_ground(const Vector3 & accel)
   correct<6>(H, residual, R_noise);
 }
 
-void DragEKF::fuse_drag(const Vector3 & accel)
+void DragEKF::fuse_drag(const Eigen::Vector2d & accel_xy)
 {
   // sequential fusion of the x/y specific force as linear rotor drag: a_i = -d_i v_i
-  const double drag[2] = {p_.drag_x, p_.drag_y};
   const double R_acc = p_.drag_noise * p_.drag_noise;
   for (int i = 0; i < 2; i++)
   {
-    if (drag[i] <= 0)
+    if (d_[i] <= 0)
     {
       continue;
     }
-    Eigen::Matrix<double, 1, 9> H = Eigen::Matrix<double, 1, 9>::Zero();
-    H(0, 3 + i) = -drag[i];
-    const double residual = accel[i] - (-drag[i] * v_[i]);
+    Eigen::Matrix<double, 1, N> H = Eigen::Matrix<double, 1, N>::Zero();
+    H(0, 3 + i) = -d_[i];
+    if (p_.estimate_drag)
+    {
+      H(0, 9 + i) = -v_[i];
+    }
+    const double residual = accel_xy[i] - (-d_[i] * v_[i]);
     const double S = (H * P_ * H.transpose())(0, 0) + R_acc;
     if (residual * residual > std::pow(p_.drag_innovation_gate, 2) * S)
     {
@@ -261,12 +315,12 @@ void DragEKF::fuse_vertical_velocity()
 {
   // synthetic zero vertical velocity in the world frame, only corrects the velocity
   const Eigen::RowVector3d r3 = q_.toRotationMatrix().row(2);
-  Eigen::Matrix<double, 1, 9> H = Eigen::Matrix<double, 1, 9>::Zero();
+  Eigen::Matrix<double, 1, N> H = Eigen::Matrix<double, 1, N>::Zero();
   H.block<1, 3>(0, 3) = r3;
   const double residual = -r3.dot(v_);
   correct<1>(
     H, Eigen::Matrix<double, 1, 1>(residual),
-    Eigen::Matrix<double, 1, 1>(std::pow(p_.vertical_velocity_noise, 2)), false);
+    Eigen::Matrix<double, 1, 1>(std::pow(p_.vertical_velocity_noise, 2)), true);
 }
 
 }  // namespace uav::estimation
