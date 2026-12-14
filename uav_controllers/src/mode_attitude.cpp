@@ -133,19 +133,26 @@ public:
   {
     if (control_type == orientation)
     {
-      // initialise the orientation reference from state
+      // Initialise the orientation reference from the heading of the current orientation estimate.
+      // The roll and pitch are set absolutely by the RC input, so the reference must not contain
+      // the current tilt. Otherwise, activating the controller while tilted would hold this tilt.
 
       static constexpr double nan = std::numeric_limits<double>::signaling_NaN();
 
       const std::size_t i = rpyt_channels.size();
-      q_reference = {
+      const Eigen::Quaterniond q_state = {
         state_interfaces_[i + 3].get_optional().value_or(nan),  // w
         state_interfaces_[i + 0].get_optional().value_or(nan),  // x
         state_interfaces_[i + 1].get_optional().value_or(nan),  // y
         state_interfaces_[i + 2].get_optional().value_or(nan),  // z
       };
 
-      q_reference.normalize();
+      // Swing-twist decomposition: the twist about the world z axis is the heading. This is only
+      // undefined if the UAV is upside down, in which case we use the world frame as heading.
+      const Eigen::Quaterniond q_heading = {q_state.w(), 0, 0, q_state.z()};
+      constexpr double eps = 1e-6;
+      q_reference =
+        (q_heading.norm() > eps) ? q_heading.normalized() : Eigen::Quaterniond::Identity();
     }
 
     return controller_interface::CallbackReturn::SUCCESS;
