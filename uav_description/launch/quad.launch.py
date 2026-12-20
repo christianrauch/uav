@@ -75,7 +75,7 @@ def generate_launch_description():
             'magnetometer_broadcaster',
             'fusion',
             'fusion_sensor_broadcaster',
-            'rotor_state_broadcaster',
+            # 'rotor_state_broadcaster',
             'rc_broadcaster',
         ],
     )
