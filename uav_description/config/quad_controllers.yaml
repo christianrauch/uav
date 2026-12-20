@@ -49,13 +49,11 @@ controller_manager:
 
 imu_sensor_broadcaster:
   ros__parameters:
-    update_rate: 100
     frame_id: imu
     sensor_name: base_imu
 
 magnetometer_broadcaster:
   ros__parameters:
-    update_rate: 100
     frame_id: imu
     sensor_name: base_imu
 
@@ -83,7 +81,6 @@ fusion:
 
 fusion_sensor_broadcaster:
   ros__parameters:
-    update_rate: 100
     frame_id: base_link
     sensor_name: fusion
 
