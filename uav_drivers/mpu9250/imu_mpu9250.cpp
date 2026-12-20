@@ -147,15 +147,15 @@ private:
     }
     usleep(1000);
 
-    // set sample rate divider to 0 (1kHz)
-    if (i2c_smbus_write_byte_data(fd, R_SMPLRT_DIV, 0) < 0)
+    // set sample rate divider to 3 (8kHz / (3 + 1) = 2kHz)
+    if (i2c_smbus_write_byte_data(fd, R_SMPLRT_DIV, 3) < 0)
     {
       RCLCPP_ERROR_STREAM(get_logger(), "Failed to set sample rate divider: " << strerror(errno));
       return false;
     }
 
     // gyroscope low-pass filter setting
-    constexpr uint8_t DLPF_CFG = 2;  // cutoff above 92 Hz
+    constexpr uint8_t DLPF_CFG = 0;  // 250 Hz bandwidth, 8 kHz output rate
     if (i2c_smbus_write_byte_data(fd, R_CONFIG, DLPF_CFG) < 0)
     {
       RCLCPP_ERROR_STREAM(get_logger(), "Failed to set DLPF: " << strerror(errno));
@@ -166,6 +166,14 @@ private:
     if (i2c_smbus_write_byte_data(fd, R_GYRO_CONFIG, GYRO_FS_SEL << 3) < 0)
     {
       RCLCPP_ERROR_STREAM(get_logger(), "Failed to set gyroscope scale: " << strerror(errno));
+      return false;
+    }
+
+    // enable accelerometer high-rate mode (4 kHz, DLPF bypass)
+    if (i2c_smbus_write_byte_data(fd, R_ACCEL_CONFIG2, 0x08) < 0)
+    {
+      RCLCPP_ERROR_STREAM(
+        get_logger(), "Failed to configure accelerometer rate: " << strerror(errno));
       return false;
     }
 
@@ -390,6 +398,7 @@ private:
   static constexpr uint8_t R_CONFIG = 0x1A;
   static constexpr uint8_t R_GYRO_CONFIG = 0x1B;
   static constexpr uint8_t R_ACCEL_CONFIG = 0x1C;
+  static constexpr uint8_t R_ACCEL_CONFIG2 = 0x1D;
   static constexpr uint8_t R_I2C_MST_CTRL = 0x24;
   static constexpr uint8_t R_I2C_SLV0_ADDR = 0x25;
   static constexpr uint8_t R_I2C_SLV0_REG = 0x26;
