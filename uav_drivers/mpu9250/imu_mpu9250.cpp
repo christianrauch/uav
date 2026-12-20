@@ -107,6 +107,12 @@ private:
 
     const int bus_id = std::stoi(info_.hardware_parameters["bus"]);
 
+    if (info_.hardware_parameters.contains("use_magnetometer"))
+    {
+      std::istringstream(info_.hardware_parameters["use_magnetometer"]) >> std::boolalpha >>
+        use_mag;
+    }
+
     // connect to I2C bus
     if ((fd = open(std::string("/dev/i2c-" + std::to_string(bus_id)).c_str(), O_RDWR)) < 0)
     {
@@ -168,6 +174,12 @@ private:
     {
       RCLCPP_ERROR_STREAM(get_logger(), "Failed to set accelerometer scale: " << strerror(errno));
       return false;
+    }
+
+    if (!use_mag)
+    {
+      imu.magnetic_field.reset();
+      return true;
     }
 
     // use MPU9250 as I2C master to read AK8963 magnetometer directly
@@ -268,7 +280,7 @@ private:
     bool ok = true;
 
     // disable I2C master, clear I2C_MST_EN bit
-    if (i2c_smbus_write_byte_data(fd, R_USER_CTRL, 0x00) < 0)
+    if (use_mag && i2c_smbus_write_byte_data(fd, R_USER_CTRL, 0x00) < 0)
     {
       RCLCPP_ERROR_STREAM(get_logger(), "Failed to disable I2C master: " << strerror(errno));
       ok = false;
@@ -293,7 +305,7 @@ private:
     // below the 10 ms sample period, to not skip a sample due to timing jitter of the read cycle.
     static constexpr std::chrono::microseconds mag_read_period{9500};
     const auto now = std::chrono::steady_clock::now();
-    const bool read_mag = (now - last_mag_read) >= mag_read_period;
+    const bool read_mag = use_mag && (now - last_mag_read) >= mag_read_period;
 
     // read 14 or 20 registers with raw values:
     //  - acceleration (3 x 16bit)
@@ -338,7 +350,10 @@ private:
       mag = R_im * mag;
     }
     // the base class converts the reported values in place, hence set them in every cycle
-    imu.magnetic_field = mag;
+    if (use_mag)
+    {
+      imu.magnetic_field = mag;
+    }
 
     // parse and convert raw temperature [°C]
     const int16_t raw_temp = (buffer[6] << 8) | buffer[7];
@@ -355,9 +370,8 @@ private:
                       << std::right << imu.angular_velocity[1] << std::setw(8) << std::right
                       << imu.angular_velocity[2] << "\n"
                       << "  Magnetic Field [µT]:     " << std::fixed << std::setprecision(2)
-                      << std::setw(8) << std::right << (*imu.magnetic_field)[0] << std::setw(8)
-                      << std::right << (*imu.magnetic_field)[1] << std::setw(8) << std::right
-                      << (*imu.magnetic_field)[2] << "\n"
+                      << std::setw(8) << std::right << mag[0] << std::setw(8) << std::right
+                      << mag[1] << std::setw(8) << std::right << mag[2] << "\n"
                       << "  Temperature [°C]:        " << std::fixed << std::setprecision(2)
                       << std::setw(8) << (*imu.temperature));
 
@@ -365,6 +379,7 @@ private:
   }
 
   int fd = 0;
+  bool use_mag = true;
 
   // addresses
   static constexpr uint8_t A_MPU6050 = 0x68;
