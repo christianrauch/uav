@@ -147,8 +147,8 @@ private:
     }
     usleep(1000);
 
-    // set sample rate divider to 3 (8kHz / (3 + 1) = 2kHz)
-    if (i2c_smbus_write_byte_data(fd, R_SMPLRT_DIV, 3) < 0)
+    // no sample-rate division
+    if (i2c_smbus_write_byte_data(fd, R_SMPLRT_DIV, 0) < 0)
     {
       RCLCPP_ERROR_STREAM(get_logger(), "Failed to set sample rate divider: " << strerror(errno));
       return false;
