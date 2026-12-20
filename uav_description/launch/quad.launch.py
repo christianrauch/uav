@@ -19,7 +19,7 @@ def generate_launch_description():
 
     headless_arg = DeclareLaunchArgument(
         'headless',
-        default_value='false',
+        default_value='true',
         choices=['true', 'false'],
         description='run the MuJoCo simulation without visualisation',
     )
