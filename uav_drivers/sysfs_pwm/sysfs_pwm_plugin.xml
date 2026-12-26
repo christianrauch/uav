@@ -1,0 +1,9 @@
+<library path="pwm_sysfs">
+  <class name="uav/drivers/SysfsPWM"
+         type="uav::drivers::pwm::SysfsPWM"
+         base_class_type="hardware_interface::ActuatorInterface">
+    <description>
+      PWM output via the Linux PWM sysfs interface (/sys/class/pwm)
+    </description>
+  </class>
+</library>

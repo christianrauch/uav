@@ -43,6 +43,9 @@ pluginlib_export_plugin_description_file(hardware_interface mpu9250/mpu9250_plug
 add_subdirectory(pca9685)
 pluginlib_export_plugin_description_file(hardware_interface pca9685/pca9685_plugin.xml)
 
+add_subdirectory(sysfs_pwm)
+pluginlib_export_plugin_description_file(hardware_interface sysfs_pwm/sysfs_pwm_plugin.xml)
+
 add_subdirectory(sbus)
 pluginlib_export_plugin_description_file(hardware_interface sbus/sbus_plugin.xml)
 
