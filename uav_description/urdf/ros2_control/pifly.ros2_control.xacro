@@ -15,11 +15,6 @@
       <xacro:rotor id="4" />
     </xacro:macro>
 
-    <!--
-      The IMU and the PWM driver share the I2C bus. Both are accessed synchronously by the
-      controller manager, so that the transfers never overlap. The IMU is read at the start of
-      the update cycle and the PWM values are written right after the controllers computed them.
-    -->
     <ros2_control name="imu" type="sensor">
       <hardware>
         <plugin>uav/drivers/MPU9250</plugin>
@@ -33,8 +28,8 @@
 
     <ros2_control name="pwm" type="actuator" rw_rate="400">
       <hardware>
-        <plugin>uav/drivers/PCA9685</plugin>
-        <param name="bus">1</param>
+        <plugin>uav/drivers/SysfsPWM</plugin>
+        <param name="chip">0</param>
       </hardware>
       <xacro:rotors />
     </ros2_control>
