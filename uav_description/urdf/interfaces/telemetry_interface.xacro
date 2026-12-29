@@ -1,0 +1,18 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://ros.org/wiki/xacro">
+
+  <xacro:macro name="telemetry">
+
+    <gpio name="telemetry">
+      <command_interface name="orientation.x" />
+      <command_interface name="orientation.y" />
+      <command_interface name="orientation.z" />
+      <command_interface name="orientation.w" />
+      <command_interface name="magnetic_field.x" />
+      <command_interface name="magnetic_field.y" />
+      <command_interface name="magnetic_field.z" />
+    </gpio>
+
+  </xacro:macro>
+
+</robot>

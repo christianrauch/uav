@@ -27,6 +27,9 @@ controller_manager:
     rc_broadcaster:
       type: state_interfaces_broadcaster/StateInterfacesBroadcaster
 
+    telemetry_forward:
+      type: uav/telemetry/TelemetryForwarder
+
     control_allocation:
       type: uav/control_allocation/ControlAllocationSimple
 
@@ -103,6 +106,28 @@ rc_broadcaster:
   ros__parameters:
     update_rate: 100
     interfaces: ["rc/channel/1", "rc/channel/2", "rc/channel/3", "rc/channel/4", "rc/channel/5", "rc/channel/6", "rc/channel/7", "rc/channel/8"]
+
+telemetry_forward:
+  ros__parameters:
+    update_rate: 100
+    sources: [
+      fusion/orientation.x,
+      fusion/orientation.y,
+      fusion/orientation.z,
+      fusion/orientation.w,
+      base_imu/magnetic_field.x,
+      base_imu/magnetic_field.y,
+      base_imu/magnetic_field.z,
+    ]
+    targets: [
+      telemetry/orientation.x,
+      telemetry/orientation.y,
+      telemetry/orientation.z,
+      telemetry/orientation.w,
+      telemetry/magnetic_field.x,
+      telemetry/magnetic_field.y,
+      telemetry/magnetic_field.z,
+    ]
 
 control_allocation:
   ros__parameters:

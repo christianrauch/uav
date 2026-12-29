@@ -1,0 +1,26 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://ros.org/wiki/xacro">
+
+  <xacro:macro name="crsf_ros2_control" params="device:='' magnetometer_quat:='0 0 0 1'">
+
+    <xacro:include filename="$(find uav_description)/urdf/interfaces/rc_interface.xacro" />
+    <xacro:include filename="$(find uav_description)/urdf/interfaces/telemetry_interface.xacro" />
+
+    <ros2_control name="rc" type="system" is_async="true" rw_rate="500">
+      <properties>
+        <async thread_priority="90"/>
+      </properties>
+      <hardware>
+        <plugin>uav/drivers/CRSF</plugin>
+        <param name="device">${device}</param>
+        <param name="telemetry_rate">20</param>
+        <param name="magnetometer_quat">${magnetometer_quat}</param>
+        <param name="mode_topic">/mode_manager/mode</param>
+      </hardware>
+      <xacro:rc />
+      <xacro:telemetry />
+    </ros2_control>
+
+  </xacro:macro>
+
+</robot>
