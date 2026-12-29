@@ -4,6 +4,12 @@
   <!-- step the physics at the 1 kHz update rate of the controller manager -->
   <option timestep="0.001"/>
 
+  <!--
+    Magnetic field in Tesla, which is the unit of the magnetometer interface. North is along the x
+    axis of the world, like in the fusion filter (NWU).
+  -->
+  <option magnetic="0.5e-4 0 0"/>
+
   <statistic center="0 0 0.1" extent="0.6" meansize=".05"/>
 
   <default>
