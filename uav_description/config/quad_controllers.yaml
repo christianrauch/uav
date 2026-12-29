@@ -160,5 +160,5 @@ attitude_mode:
       sensor_name: fusion
 
     mixer: control_allocation
-    rpyt_channels: [2, 3, 4, 1]
+    rpyt_channels: [1, 2, 3, 4]
     max_tilt: 45.
