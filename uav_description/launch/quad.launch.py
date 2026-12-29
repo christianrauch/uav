@@ -102,6 +102,7 @@ def generate_launch_description():
         output='screen',
         additional_env={'RCUTILS_COLORIZED_OUTPUT': '1'},
         parameters=[
+            {'arm_channel_id': 5},
             {'mode_channel_id': 6},
             {'modes': ['none', 'attitude', '']},
             {'mode_controllers': {

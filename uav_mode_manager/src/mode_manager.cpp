@@ -16,6 +16,7 @@ class ModeManager : public rclcpp::Node
 public:
   ModeManager(const rclcpp::NodeOptions & options) : Node("mode_manager", options)
   {
+    arm_channel = this->declare_parameter<int8_t>("arm_channel_id", 5);
     mode_channel = this->declare_parameter<int8_t>("mode_channel_id");
 
     // ordered list of named modes
@@ -83,6 +84,7 @@ private:
     const std::vector<std::string> & channel_names = msg->keys;
     n_channel_names = channel_names.size();
 
+    arm_channel_index = find_channel_index(channel_names, arm_channel);
     mode_channel_index = find_channel_index(channel_names, mode_channel);
   }
 
@@ -108,6 +110,8 @@ private:
       return;
     }
 
+    const bool armed = msg->values.at(arm_channel_index) > 0.5;
+
     // calculate mode index based on channel value in range [0, 1]
     const double mode_channel_value = msg->values.at(mode_channel_index);
     if (!std::isfinite(mode_channel_value))
@@ -117,7 +121,7 @@ private:
     }
     const size_t n_modes = mode_names.size();
     const size_t new_mode_index = std::clamp<size_t>(mode_channel_value * n_modes, 0, n_modes - 1);
-    next_mode = mode_names.at(new_mode_index);
+    next_mode = armed ? mode_names.at(new_mode_index) : std::string{};
 
     if (next_mode == current_mode)
     {
@@ -240,7 +244,9 @@ private:
   rclcpp::Client<controller_manager_msgs::srv::ListControllers>::SharedPtr cli_list;
 
   std::atomic<size_t> n_channel_names = 0;
+  int8_t arm_channel;
   int8_t mode_channel;
+  std::atomic<size_t> arm_channel_index;
   std::atomic<size_t> mode_channel_index;
 
   std::mutex mtx_mode_switch;
