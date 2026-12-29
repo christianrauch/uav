@@ -10,6 +10,7 @@
 #include <controller_manager_msgs/srv/switch_controller.hpp>
 #include <rclcpp/rclcpp.hpp>
 #include <rclcpp_components/register_node_macro.hpp>
+#include <std_msgs/msg/string.hpp>
 
 class ModeManager : public rclcpp::Node
 {
@@ -40,6 +41,10 @@ public:
 
     current_mode = {};
 
+    pub_mode =
+      this->create_publisher<std_msgs::msg::String>("~/mode", rclcpp::QoS(1).transient_local());
+    publish_mode();
+
     sub_names = this->create_subscription<control_msgs::msg::Keys>(
       "~/names", rclcpp::QoS(10).transient_local(),
       std::bind(&ModeManager::on_channel_names, this, std::placeholders::_1));
@@ -60,6 +65,13 @@ private:
 
   typedef controller_manager_msgs::srv::SwitchController::Response::SharedPtr
     SwitchControllerResponse;
+
+  void publish_mode()
+  {
+    std_msgs::msg::String msg;
+    msg.data = current_mode;
+    pub_mode->publish(msg);
+  }
 
   size_t find_channel_index(
     const std::vector<std::string> & channel_names, const int8_t channel) const
@@ -233,6 +245,7 @@ private:
             this->get_logger(),
             "Successfully switched from '" << current_mode << "' to '" << next_mode << "'");
           current_mode = next_mode;
+          publish_mode();
         }
         else
         {
@@ -247,6 +260,7 @@ private:
 
   rclcpp::Subscription<control_msgs::msg::Keys>::SharedPtr sub_names;
   rclcpp::Subscription<control_msgs::msg::Float64Values>::SharedPtr sub_values;
+  rclcpp::Publisher<std_msgs::msg::String>::SharedPtr pub_mode;
   rclcpp::Client<controller_manager_msgs::srv::SwitchController>::SharedPtr cli_switch;
   rclcpp::Client<controller_manager_msgs::srv::ListControllers>::SharedPtr cli_list;
 

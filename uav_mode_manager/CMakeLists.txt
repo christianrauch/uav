@@ -16,6 +16,7 @@ find_package(rclcpp REQUIRED)
 find_package(rclcpp_components REQUIRED)
 find_package(control_msgs REQUIRED)
 find_package(controller_manager_msgs REQUIRED)
+find_package(std_msgs REQUIRED)
 
 add_library(mode_manager SHARED src/mode_manager.cpp)
 target_link_libraries(mode_manager PUBLIC
@@ -23,6 +24,7 @@ target_link_libraries(mode_manager PUBLIC
   rclcpp_components::component
   ${control_msgs_TARGETS}
   ${controller_manager_msgs_TARGETS}
+  ${std_msgs_TARGETS}
 )
 target_compile_features(mode_manager PUBLIC cxx_std_17)
 
@@ -41,6 +43,7 @@ ament_export_dependencies(
   rclcpp_components
   control_msgs
   controller_manager_msgs
+  std_msgs
 )
 
 if(BUILD_TESTING)
