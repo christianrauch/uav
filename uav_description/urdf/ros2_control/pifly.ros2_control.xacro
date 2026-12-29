@@ -6,7 +6,6 @@
     <xacro:include filename="$(find uav_description)/urdf/interfaces/imu_interface.xacro" />
     <xacro:include filename="$(find uav_description)/urdf/interfaces/magnetometer_interface.xacro" />
     <xacro:include filename="$(find uav_description)/urdf/interfaces/rotor_interface.xacro" />
-    <xacro:include filename="$(find uav_description)/urdf/interfaces/rc_interface.xacro" />
 
     <xacro:macro name="rotors">
       <xacro:rotor id="1" />
@@ -37,18 +36,6 @@
         <param name="bus">1</param>
       </hardware>
       <xacro:rotors />
-    </ros2_control>
-
-    <!-- FrSky S.BUS frame is transmitted every 9 ms -->
-    <ros2_control name="rc" type="sensor" is_async="true" rw_rate="100">
-      <properties>
-        <async thread_priority="90"/>
-      </properties>
-      <hardware>
-        <plugin>uav/drivers/SBUS</plugin>
-        <param name="device">/dev/ttyAMA0</param>
-      </hardware>
-      <xacro:rc />
     </ros2_control>
 
   </xacro:macro>

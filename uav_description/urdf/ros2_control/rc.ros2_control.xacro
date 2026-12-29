@@ -1,0 +1,48 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://ros.org/wiki/xacro">
+
+  <xacro:include filename="$(find uav_description)/urdf/interfaces/rc_interface.xacro" />
+  <xacro:include filename="$(find uav_description)/urdf/ros2_control/crsf.ros2_control.xacro" />
+
+  <!--
+    Source of the RC channels:
+      proxy: ROS topic
+      sbus: S.BUS receiver
+      crsf: CRSF receiver, which also sends telemetry
+  -->
+  <xacro:macro name="rc_ros2_control" params="type magnetometer_quat:='0 0 0 1'">
+
+    <xacro:if value="${type not in ('proxy', 'sbus', 'crsf')}">
+      ${xacro.fatal("unknown RC type: '" + str(type) + "', must be 'proxy', 'sbus' or 'crsf'")}
+    </xacro:if>
+
+    <xacro:if value="${type == 'proxy'}">
+      <ros2_control name="proxy_rc" type="sensor">
+        <hardware>
+          <plugin>uav/proxy/RC</plugin>
+        </hardware>
+        <xacro:rc />
+      </ros2_control>
+    </xacro:if>
+
+    <xacro:if value="${type == 'sbus'}">
+      <!-- FrSky S.BUS frame is transmitted every 9 ms -->
+      <ros2_control name="rc" type="sensor" is_async="true" rw_rate="100">
+        <properties>
+          <async thread_priority="90"/>
+        </properties>
+        <hardware>
+          <plugin>uav/drivers/SBUS</plugin>
+          <param name="device">/dev/ttyAMA0</param>
+        </hardware>
+        <xacro:rc />
+      </ros2_control>
+    </xacro:if>
+
+    <xacro:if value="${type == 'crsf'}">
+      <xacro:crsf_ros2_control magnetometer_quat="${magnetometer_quat}" />
+    </xacro:if>
+
+  </xacro:macro>
+
+</robot>

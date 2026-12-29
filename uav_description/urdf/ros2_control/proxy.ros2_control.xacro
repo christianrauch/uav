@@ -6,7 +6,6 @@
     <xacro:include filename="$(find uav_description)/urdf/interfaces/imu_interface.xacro" />
     <xacro:include filename="$(find uav_description)/urdf/interfaces/magnetometer_interface.xacro" />
     <xacro:include filename="$(find uav_description)/urdf/interfaces/rotor_interface.xacro" />
-    <xacro:include filename="$(find uav_description)/urdf/interfaces/rc_interface.xacro" />
 
     <xacro:macro name="rotors">
       <xacro:rotor id="1" />
@@ -36,13 +35,6 @@
         <plugin>uav/proxy/Actuator</plugin>
       </hardware>
       <xacro:rotors />
-    </ros2_control>
-
-    <ros2_control name="proxy_rc" type="sensor">
-      <hardware>
-        <plugin>uav/proxy/RC</plugin>
-      </hardware>
-      <xacro:rc />
     </ros2_control>
 
   </xacro:macro>

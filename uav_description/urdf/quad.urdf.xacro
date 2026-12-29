@@ -7,12 +7,20 @@
   <!-- run MuJoCo without visualisation -->
   <xacro:arg name="headless" default="false"/>
 
+  <!-- source of the RC channels: 'proxy', 'sbus', 'crsf' (with telemetry) or 'auto' (by model) -->
+  <xacro:arg name="rc" default="auto"/>
+  <xacro:property name="rc_type" value="$(arg rc)"/>
+  <xacro:if value="${rc_type == 'auto'}">
+    <xacro:property name="rc_type" value="${'crsf' if model == 'pifly' else 'proxy'}"/>
+  </xacro:if>
+
   <xacro:if value="${model == 'pifly'}">
     <xacro:arg name="imu_quat" default="0 0 1 0"/>
   </xacro:if>
 
   <xacro:include filename="zmr250.urdf.xacro" />
 
+  <xacro:include filename="$(find uav_description)/urdf/ros2_control/rc.ros2_control.xacro" />
   <xacro:include filename="$(find uav_description)/urdf/ros2_control/proxy.ros2_control.xacro" />
   <xacro:include filename="$(find uav_description)/urdf/ros2_control/pifly.ros2_control.xacro" />
   <xacro:include filename="$(find uav_description)/urdf/ros2_control/mujoco.ros2_control.xacro" />
@@ -32,5 +40,7 @@
       camera_tracked_body="zmr250"
     />
   </xacro:if>
+
+  <xacro:rc_ros2_control type="${rc_type}" magnetometer_quat="$(arg imu_quat)" />
 
 </robot>
