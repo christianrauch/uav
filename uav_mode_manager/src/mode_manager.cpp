@@ -121,6 +121,13 @@ private:
     }
     const size_t n_modes = mode_names.size();
     const size_t new_mode_index = std::clamp<size_t>(mode_channel_value * n_modes, 0, n_modes - 1);
+    if (!armed && new_mode_index != mode_index)
+    {
+      RCLCPP_ERROR_STREAM(
+        this->get_logger(),
+        "Cannot switch to mode '" << mode_names.at(new_mode_index) << "' while disarmed");
+    }
+    mode_index = new_mode_index;
     next_mode = armed ? mode_names.at(new_mode_index) : std::string{};
 
     if (next_mode == current_mode)
@@ -250,6 +257,7 @@ private:
   std::atomic<size_t> mode_channel_index;
 
   std::mutex mtx_mode_switch;
+  size_t mode_index = 0;  // last mode selected via the mode channel
   std::string next_mode;
 
   std::set<std::string> managed_controllers;
