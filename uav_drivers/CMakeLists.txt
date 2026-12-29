@@ -46,6 +46,9 @@ pluginlib_export_plugin_description_file(hardware_interface pca9685/pca9685_plug
 add_subdirectory(sbus)
 pluginlib_export_plugin_description_file(hardware_interface sbus/sbus_plugin.xml)
 
+add_subdirectory(crsf)
+pluginlib_export_plugin_description_file(hardware_interface crsf/crsf_plugin.xml)
+
 ament_export_targets(${PROJECT_NAME}Targets HAS_LIBRARY_TARGET)
 ament_export_dependencies(rclcpp hardware_interface pluginlib)
 

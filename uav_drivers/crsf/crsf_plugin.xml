@@ -1,0 +1,9 @@
+<library path="rc_crsf">
+  <class name="uav/drivers/CRSF"
+         type="uav::drivers::rc::CRSF"
+         base_class_type="hardware_interface::SystemInterface">
+    <description>
+      CRSF receiver serial interface: reads the RC channels and sends telemetry
+    </description>
+  </class>
+</library>
