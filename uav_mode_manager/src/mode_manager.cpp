@@ -60,26 +60,30 @@ private:
   typedef controller_manager_msgs::srv::SwitchController::Response::SharedPtr
     SwitchControllerResponse;
 
+  size_t find_channel_index(
+    const std::vector<std::string> & channel_names, const int8_t channel) const
+  {
+    const std::string channel_name = "rc/channel/" + std::to_string(channel);
+    const auto it = std::find(channel_names.cbegin(), channel_names.cend(), channel_name);
+
+    if (it == channel_names.cend())
+    {
+      // This is fatal since the topic is latched and the callback will only be called once. If we
+      // cannot find the channel now, we will never know which value to look for.
+      const std::string err = "Channel '" + channel_name + "' not found in channel names!";
+      RCLCPP_FATAL_STREAM(this->get_logger(), err);
+      throw std::invalid_argument(err);
+    }
+
+    return std::distance(channel_names.cbegin(), it);
+  }
+
   void on_channel_names(const control_msgs::msg::Keys::SharedPtr msg)
   {
     const std::vector<std::string> & channel_names = msg->keys;
     n_channel_names = channel_names.size();
 
-    // find mode channel index
-    const std::string mode_channel_name = "rc/channel/" + std::to_string(mode_channel);
-    for (mode_channel_index = 0; (mode_channel_index < n_channel_names) &&
-                                 (channel_names[mode_channel_index] != mode_channel_name);
-         mode_channel_index++);
-
-    if (mode_channel_index == n_channel_names)
-    {
-      // This is fatal since the topic is latched and the callback will only be called once. If we
-      // cannot find the mode channel now, we will never know which value to look for.
-      const std::string err =
-        "Mode channel '" + mode_channel_name + "' not found in channel names!";
-      RCLCPP_FATAL_STREAM(this->get_logger(), err);
-      throw std::invalid_argument(err);
-    }
+    mode_channel_index = find_channel_index(channel_names, mode_channel);
   }
 
   void on_channel_values(const control_msgs::msg::Float64Values::SharedPtr msg)
