@@ -81,3 +81,15 @@
     </description>
   </class>
 </library>
+
+<library path="telemetry_forwarder">
+  <class
+    name="uav/telemetry/TelemetryForwarder"
+    type="uav::telemetry::TelemetryForwarder"
+    base_class_type="controller_interface::ControllerInterface"
+  >
+    <description>
+      copies state interfaces to the command interfaces of a telemetry driver
+    </description>
+  </class>
+</library>

@@ -148,6 +148,19 @@ generate_parameter_library(
   parameters/fusion_madgwick_parameters.yaml
 )
 
+add_library(telemetry_forwarder SHARED
+  src/telemetry_forwarder.cpp
+)
+target_link_libraries(telemetry_forwarder PUBLIC
+  telemetry_forwarder_parameters
+  controller_interface::controller_interface
+)
+
+generate_parameter_library(
+  telemetry_forwarder_parameters
+  parameters/telemetry_forwarder_parameters.yaml
+)
+
 pluginlib_export_plugin_description_file(controller_interface uav_controllers_plugin.xml)
 
 install(TARGETS
@@ -165,6 +178,8 @@ install(TARGETS
   mode_attitude_parameters
   fusion_madgwick
   fusion_madgwick_parameters
+  telemetry_forwarder
+  telemetry_forwarder_parameters
   EXPORT ${PROJECT_NAME}Targets
   LIBRARY DESTINATION lib
 )

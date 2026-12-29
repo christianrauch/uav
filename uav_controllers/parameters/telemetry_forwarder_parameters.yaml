@@ -1,0 +1,19 @@
+uav::telemetry:
+  sources:
+    type: string_array
+    read_only: true
+    validation:
+      not_empty<>: null
+      unique<>: null
+    description:
+      "Full names of the state interfaces to read from."
+
+  targets:
+    type: string_array
+    read_only: true
+    validation:
+      not_empty<>: null
+      unique<>: null
+    description:
+      "Full names of the command interfaces to write to. The value of the n-th
+      source is written to the n-th target."
