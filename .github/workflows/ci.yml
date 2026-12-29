@@ -30,3 +30,4 @@ jobs:
     - uses: ros-tooling/action-ros-ci@v0.4
       with:
         target-ros2-distro: ${{ matrix.ros }}
+        vcs-repo-file-url: sources.repos
