@@ -27,6 +27,9 @@ controller_manager:
     rc_broadcaster:
       type: state_interfaces_broadcaster/StateInterfacesBroadcaster
 
+    i2c_error_broadcaster:
+      type: state_interfaces_broadcaster/StateInterfacesBroadcaster
+
     telemetry_forward:
       type: uav/telemetry/TelemetryForwarder
 
@@ -106,6 +109,11 @@ rc_broadcaster:
   ros__parameters:
     update_rate: 100
     interfaces: ["rc/channel/1", "rc/channel/2", "rc/channel/3", "rc/channel/4", "rc/channel/5", "rc/channel/6", "rc/channel/7", "rc/channel/8"]
+
+i2c_error_broadcaster:
+  ros__parameters:
+    update_rate: 10
+    interfaces: ["base_imu/read_errors", "pwm/write_errors"]
 
 telemetry_forward:
   ros__parameters:

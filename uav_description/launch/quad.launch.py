@@ -117,6 +117,18 @@ def generate_launch_description():
         ],
     )
 
+    # the error counters only exist for the I2C drivers of the real drone
+    i2c_error_spawner = Node(
+        package='controller_manager',
+        executable='spawner',
+        additional_env={'RCUTILS_COLORIZED_OUTPUT': '1'},
+        arguments=[
+            '--param-file', robot_controllers,
+            'i2c_error_broadcaster',
+        ],
+        condition=IfCondition(EqualsSubstitution(model_name, 'pifly')),
+    )
+
     # The telemetry uses the state interfaces of 'fusion', which has to be active before. The
     # command interfaces only exist for the CRSF receiver, which is the default ('auto') for pifly.
     use_crsf = OrSubstitution(
@@ -161,6 +173,7 @@ def generate_launch_description():
         ros2_control_node,
         controller_spawner,
         controller_spawner_inactive,
+        i2c_error_spawner,
         telemetry_spawner_handler,
         mode_manager_node,
     ])

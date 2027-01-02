@@ -14,6 +14,9 @@ public:
   CallbackReturn on_init(
     const hardware_interface::HardwareComponentInterfaceParams & params) override;
 
+  std::vector<hardware_interface::InterfaceDescription>
+  export_unlisted_state_interface_descriptions() override;
+
   CallbackReturn on_shutdown(const rclcpp_lifecycle::State & /*previous_state*/) override;
 
   hardware_interface::return_type read(
@@ -38,7 +41,10 @@ private:
   static constexpr double g0 = 9.80665;                      // m/s^2
   static constexpr double deg2rad = std::numbers::pi / 180;  // rad/s per deg/s
 
+  static constexpr char read_errors_name[] = "read_errors";
+
   std::string sensor_name;
+  uint32_t read_errors = 0;
   std::optional<Eigen::Vector3d> calib_gyroscope;
   std::optional<Eigen::Affine3d> calib_accelerometer;
   std::optional<Eigen::Affine3d> calib_magnetometer;

@@ -170,6 +170,17 @@ public:
     return hardware_interface::CallbackReturn::SUCCESS;
   }
 
+  std::vector<hardware_interface::InterfaceDescription>
+  export_unlisted_state_interface_descriptions() override
+  {
+    // number of failed writes since the start
+    hardware_interface::InterfaceInfo info;
+    info.name = write_errors_name;
+    info.data_type = "double";
+    info.initial_value = "0";
+    return {hardware_interface::InterfaceDescription{info_.name, info}};
+  }
+
   CallbackReturn on_configure(const rclcpp_lifecycle::State & /*previous_state*/) override
   {
     const std::regex position_pattern{
@@ -181,6 +192,7 @@ public:
     rotor_cmd_ifaces.clear();
     rotor_state_pos_ifaces.clear();
     rotor_state_vel_ifaces.clear();
+    write_errors_iface = get_state_interface_handle(info_.name + "/" + write_errors_name);
 
     // map rotor ID (>1) -> command and state interfaces
 
@@ -273,6 +285,8 @@ public:
       std::ignore = rotor_state_pos_ifaces[i]->set_value<double>(0);
     }
 
+    std::ignore = write_errors_iface->set_value<double>(write_errors);
+
     return hardware_interface::return_type::OK;
   }
 
@@ -298,6 +312,7 @@ public:
     // MODE1). A plain I2C write is not limited to the 32 bytes of an SMBus block write.
     if (::write(fd, pwm_buf.data(), pwm_buf.size()) != static_cast<ssize_t>(pwm_buf.size()))
     {
+      write_errors++;
       RCLCPP_ERROR_STREAM(get_logger(), "Failed to write PWM values: " << strerror(errno));
     }
 
@@ -330,12 +345,15 @@ private:
   }
 
   static constexpr std::string_view actuator_prefix = "rotor";
+  static constexpr char write_errors_name[] = "write_errors";
   uint8_t nrotors = 0;
   std::vector<double> rotor_cmds;
 
   std::vector<hardware_interface::CommandInterface::SharedPtr> rotor_cmd_ifaces;
   std::vector<hardware_interface::StateInterface::SharedPtr> rotor_state_pos_ifaces;
   std::vector<hardware_interface::StateInterface::SharedPtr> rotor_state_vel_ifaces;
+  hardware_interface::StateInterface::SharedPtr write_errors_iface;
+  uint32_t write_errors = 0;
 
   // buffer for PWM duty cycle ON/OFF counts [LEDx_ON_L, LEDx_ON_H, LEDx_OFF_L, LEDx_OFF_H]
   // ON count [LEDx_ON_L, LEDx_ON_H] is initialised to 0, PWM duty cycle always starts at 0

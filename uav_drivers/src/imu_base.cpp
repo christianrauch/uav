@@ -188,6 +188,17 @@ rclcpp_lifecycle::node_interfaces::LifecycleNodeInterface::CallbackReturn IMUInt
   return CallbackReturn::SUCCESS;
 }
 
+std::vector<hardware_interface::InterfaceDescription>
+IMUInterfaceBase::export_unlisted_state_interface_descriptions()
+{
+  // number of failed reads since the start
+  hardware_interface::InterfaceInfo info;
+  info.name = read_errors_name;
+  info.data_type = "double";
+  info.initial_value = "0";
+  return {hardware_interface::InterfaceDescription{sensor_name, info}};
+}
+
 rclcpp_lifecycle::node_interfaces::LifecycleNodeInterface::CallbackReturn
 IMUInterfaceBase::on_shutdown(const rclcpp_lifecycle::State & /*previous_state*/)
 {
@@ -203,7 +214,16 @@ hardware_interface::return_type IMUInterfaceBase::read(
   const rclcpp::Time & /*time*/, const rclcpp::Duration & /*period*/)
 {
   // read new IMU data from device
-  if (!read_imu_data())
+  const bool read_ok = read_imu_data();
+
+  if (!read_ok)
+  {
+    read_errors++;
+  }
+
+  set_state<double>(sensor_name + "/" + read_errors_name, read_errors);
+
+  if (!read_ok)
   {
     RCLCPP_ERROR_STREAM(get_logger(), "reading IMU data failed");
 
