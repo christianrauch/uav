@@ -138,6 +138,9 @@ angular_velocity:
   ros__parameters:
     mixer: control_allocation
     sensor_name: fusion
+    integral_reset:
+      throttle_interface: rc/channel/4
+      failsafe_interface: rc/failsafe
     # https://en.wikipedia.org/wiki/Ziegler–Nichols_method
     # Kp = 0.2 * Ku
     # Ki = 0.4 * Ku / Tu

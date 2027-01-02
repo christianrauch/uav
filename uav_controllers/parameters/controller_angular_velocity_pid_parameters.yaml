@@ -46,6 +46,30 @@ uav::controllers::angular_velocity:
       description:
         "Time constant for 'back_calculation' antiwindup strategy."
 
+  integral_reset:
+    throttle_interface:
+      type: string
+      read_only: true
+      default_value: ""
+      description:
+        "Full name of the state interface with the throttle [0, 1], e.g. 'rc/channel/4'. The integral
+        terms are kept at zero while it is at its minimum. Disabled if empty."
+    min_throttle:
+      type: double
+      read_only: true
+      default_value: 0.05
+      validation:
+        bounds<>: [0, 1]
+      description:
+        "Values of the 'throttle_interface' up to this limit are considered as minimum."
+    failsafe_interface:
+      type: string
+      read_only: true
+      default_value: ""
+      description:
+        "Full name of a boolean state interface, e.g. 'rc/failsafe'. The integral terms are kept at
+        zero while it is true. Disabled if empty."
+
   gains:
     __map_command_interfaces:
       p:

@@ -29,11 +29,20 @@ public:
 
   controller_interface::InterfaceConfiguration state_interface_configuration() const override
   {
-    const std::vector<std::string> interface_names = {
+    std::vector<std::string> interface_names = {
       sensor_name + "/angular_velocity.x",
       sensor_name + "/angular_velocity.y",
       sensor_name + "/angular_velocity.z",
     };
+    // optional interfaces, in the order in which they are read by 'is_motion_prevented'
+    if (!throttle_interface.empty())
+    {
+      interface_names.push_back(throttle_interface);
+    }
+    if (!failsafe_interface.empty())
+    {
+      interface_names.push_back(failsafe_interface);
+    }
     return {controller_interface::interface_configuration_type::INDIVIDUAL, interface_names};
   }
 
@@ -71,6 +80,9 @@ public:
     mixer_name = params.mixer;
     command_interfaces = params.command_interfaces;
     sensor_name = params.sensor_name;
+    throttle_interface = params.integral_reset.throttle_interface;
+    min_throttle = params.integral_reset.min_throttle;
+    failsafe_interface = params.integral_reset.failsafe_interface;
 
     assert(command_interfaces.size() == n);
 
@@ -146,6 +158,8 @@ public:
     }
 
     state_prev.fill(nan);
+    throttle = 0;
+    failsafe = false;
 
     return controller_interface::CallbackReturn::SUCCESS;
   }
@@ -168,6 +182,15 @@ public:
   controller_interface::return_type update_and_write_commands(
     const rclcpp::Time & time, const rclcpp::Duration & period) override
   {
+    // Without lift the UAV cannot follow the reference and the integral would grow unbounded
+    if (is_motion_prevented())
+    {
+      for (control_toolbox::Pid & pid_controller : pid_controllers)
+      {
+        pid_controller.reset();
+      }
+    }
+
     // roll, pitch, yaw
     std::array<double, n> cmds;
     for (size_t i = 0; i < pid_controllers.size(); i++)
@@ -226,7 +249,31 @@ public:
   }
 
 private:
+  /// @return true if the throttle is at its minimum or if the motors are off due to a failsafe
+  bool is_motion_prevented()
+  {
+    // Keep the last values if the interfaces are currently accessed by another thread. Otherwise,
+    // the integral could be reset in flight.
+    std::size_t i = n;
+    if (!throttle_interface.empty())
+    {
+      throttle = state_interfaces_[i++].get_optional().value_or(throttle);
+    }
+    if (!failsafe_interface.empty())
+    {
+      failsafe = state_interfaces_[i++].get_optional<bool>().value_or(failsafe);
+    }
+    // negated, so that an unknown throttle (NaN) is treated like the minimum
+    return failsafe || (!throttle_interface.empty() && !(throttle > min_throttle));
+  }
+
   static constexpr double nan = std::numeric_limits<double>::signaling_NaN();
+
+  std::string throttle_interface;
+  double min_throttle = 0;
+  double throttle = 0;
+  std::string failsafe_interface;
+  bool failsafe = false;
 
   std::string mixer_name;
   std::vector<std::string> command_interfaces;
