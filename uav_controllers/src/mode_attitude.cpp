@@ -1,6 +1,7 @@
 #include <Eigen/Geometry>
 #include <controller_interface/controller_interface.hpp>
 #include <numbers>
+#include <optional>
 #include <pluginlib/class_list_macros.hpp>
 #include <uav_controllers/mode_attitude_parameters.hpp>
 
@@ -58,6 +59,10 @@ public:
       interface_names.push_back(orientation_sensor_name + "/orientation.y");
       interface_names.push_back(orientation_sensor_name + "/orientation.z");
       interface_names.push_back(orientation_sensor_name + "/orientation.w");
+      if (!failsafe_interface.empty())
+      {
+        interface_names.push_back(failsafe_interface);
+      }
     }
 
     return controller_interface::InterfaceConfiguration{
@@ -109,6 +114,8 @@ public:
 
       control_interface = params.orientation.controller_name;
       orientation_sensor_name = params.orientation.sensor_name;
+      min_throttle = params.orientation.min_throttle;
+      failsafe_interface = params.orientation.failsafe_interface;
     }
     else
     {
@@ -136,23 +143,9 @@ public:
       // Initialise the orientation reference from the heading of the current orientation estimate.
       // The roll and pitch are set absolutely by the RC input, so the reference must not contain
       // the current tilt. Otherwise, activating the controller while tilted would hold this tilt.
-
-      static constexpr double nan = std::numeric_limits<double>::signaling_NaN();
-
-      const std::size_t i = rpyt_channels.size();
-      const Eigen::Quaterniond q_state = {
-        state_interfaces_[i + 3].get_optional().value_or(nan),  // w
-        state_interfaces_[i + 0].get_optional().value_or(nan),  // x
-        state_interfaces_[i + 1].get_optional().value_or(nan),  // y
-        state_interfaces_[i + 2].get_optional().value_or(nan),  // z
-      };
-
-      // Swing-twist decomposition: the twist about the world z axis is the heading. This is only
-      // undefined if the UAV is upside down, in which case we use the world frame as heading.
-      const Eigen::Quaterniond q_heading = {q_state.w(), 0, 0, q_state.z()};
-      constexpr double eps = 1e-6;
-      q_reference =
-        (q_heading.norm() > eps) ? q_heading.normalized() : Eigen::Quaterniond::Identity();
+      q_reference = get_heading().value_or(Eigen::Quaterniond::Identity());
+      throttle = 0;
+      failsafe = false;
     }
 
     return controller_interface::CallbackReturn::SUCCESS;
@@ -177,6 +170,13 @@ public:
     }
     else if (control_type == orientation)
     {
+      // The UAV cannot turn without lift. Follow its heading, so that no heading error builds up,
+      // e.g. from a drift of the estimate, which would cause a sudden rotation later.
+      if (is_motion_prevented())
+      {
+        q_reference = get_heading().value_or(q_reference);
+      }
+
       // integrate yaw rate from the RC input
       const double yaw_d = y * period.seconds();
       const Eigen::Quaterniond q_delta_yaw({yaw_d, Eigen::Vector3d::UnitZ()});
@@ -198,6 +198,40 @@ public:
   }
 
 private:
+  /// Swing-twist decomposition: the twist about the world z axis is the heading.
+  ///
+  /// @return the heading of the current orientation estimate, or nothing if the estimate is not
+  ///         available or if the heading is undefined because the UAV is upside down
+  std::optional<Eigen::Quaterniond> get_heading() const
+  {
+    const std::size_t i = rpyt_channels.size();
+    const std::optional<double> z = state_interfaces_[i + 2].get_optional();
+    const std::optional<double> w = state_interfaces_[i + 3].get_optional();
+    if (!z || !w)
+    {
+      return std::nullopt;
+    }
+    const Eigen::Quaterniond q_heading = {*w, 0, 0, *z};
+    constexpr double eps = 1e-6;
+    // false if the norm is NaN
+    return (q_heading.norm() > eps) ? std::optional{q_heading.normalized()} : std::nullopt;
+  }
+
+  /// @return true if the throttle is at its minimum or if the motors are off due to a failsafe
+  bool is_motion_prevented()
+  {
+    // Keep the last values if the interfaces are currently accessed by another thread. Otherwise,
+    // the heading reference could be reset in flight.
+    throttle = state_interfaces_[3].get_optional().value_or(throttle);
+    if (!failsafe_interface.empty())
+    {
+      failsafe =
+        state_interfaces_[rpyt_channels.size() + 4].get_optional<bool>().value_or(failsafe);
+    }
+    // negated, so that an unknown throttle (NaN) is treated like the minimum
+    return failsafe || !(throttle > min_throttle);
+  }
+
   static double scale_rpy(const hardware_interface::LoanedStateInterface & rc_state)
   {
     // scale to [-1, 1], use centred (0) by default
@@ -222,6 +256,10 @@ private:
   std::vector<int64_t> rpyt_channels;
   double max_tilt = 0;
   double max_yaw_rate = 0;
+  double min_throttle = 0;
+  double throttle = 0;
+  std::string failsafe_interface;
+  bool failsafe = false;
   Eigen::Quaterniond q_reference = {};
   std::shared_ptr<ParamListener> param_listener;
   static constexpr double rc_min = 0;

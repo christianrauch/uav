@@ -37,6 +37,23 @@ uav::flight_mode:
       description:
         "State estimator providing the orientation estimate."
 
+    min_throttle:
+      type: double
+      default_value: 0.05
+      read_only: true
+      validation:
+        bounds<>: [0, 1]
+      description:
+        "The heading reference follows the current heading while the throttle is not above this value."
+
+    failsafe_interface:
+      type: string
+      default_value: ""
+      read_only: true
+      description:
+        "Full name of a boolean state interface, e.g. 'rc/failsafe'. The heading reference follows the
+        current heading while it is true. Disabled if empty."
+
   mixer:
     type: string
     read_only: true
