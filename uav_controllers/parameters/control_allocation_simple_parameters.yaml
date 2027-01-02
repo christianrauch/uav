@@ -5,3 +5,11 @@ uav::control_allocation:
     default_value: 0
     validation:
       gt_eq<>: 0
+
+  failsafe_interface:
+    type: string
+    read_only: true
+    default_value: ""
+    description:
+      "Full name of a boolean state interface, e.g. 'rc/failsafe'. All motors are turned off while
+      it is true. Disabled if empty."

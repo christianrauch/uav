@@ -25,7 +25,11 @@ public:
 
   controller_interface::InterfaceConfiguration state_interface_configuration() const override
   {
-    return {controller_interface::interface_configuration_type::NONE};
+    if (failsafe_interface.empty())
+    {
+      return {controller_interface::interface_configuration_type::NONE};
+    }
+    return {controller_interface::interface_configuration_type::INDIVIDUAL, {failsafe_interface}};
   }
 
   std::vector<hardware_interface::CommandInterface::SharedPtr> on_export_reference_interfaces_list()
@@ -98,7 +102,9 @@ public:
 
   CallbackReturn on_configure(const rclcpp_lifecycle::State & /*previous_state*/) override
   {
-    min_speed = param_listener->get_params().min_output;
+    const Params params = param_listener->get_params();
+    min_speed = params.min_output;
+    failsafe_interface = params.failsafe_interface;
 
     return controller_interface::CallbackReturn::SUCCESS;
   }
@@ -134,6 +140,22 @@ public:
   controller_interface::return_type update_and_write_commands(
     const rclcpp::Time & /*time*/, const rclcpp::Duration & /*period*/) override
   {
+    if (!state_interfaces_.empty())
+    {
+      // keep the last state if the interface is currently accessed by another thread
+      failsafe = state_interfaces_[0].get_optional<bool>().value_or(failsafe);
+    }
+
+    if (failsafe)
+    {
+      bool status_ok = true;
+      for (hardware_interface::LoanedCommandInterface & command_interface : command_interfaces_)
+      {
+        status_ok &= command_interface.set_value(0.);
+      }
+      return controller_interface::return_type(!status_ok);
+    }
+
     const Eigen::Vector4d control_input{
       ordered_exported_reference_interfaces_[0]->get_optional().value_or(0),  // thrust
       ordered_exported_reference_interfaces_[1]->get_optional().value_or(0),  // roll
@@ -202,6 +224,8 @@ private:
   realtime_tools::RealtimeThreadSafeBox<geometry_msgs::msg::Twist> msg_control;
   std::shared_ptr<ParamListener> param_listener;
   double min_speed = 0;
+  std::string failsafe_interface;
+  bool failsafe = false;
 
   static constexpr std::array<std::string, 4> reference_interface_names = {
     "thrust",
