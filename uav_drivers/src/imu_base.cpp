@@ -206,6 +206,10 @@ hardware_interface::return_type IMUInterfaceBase::read(
   if (!read_imu_data())
   {
     RCLCPP_ERROR_STREAM(get_logger(), "reading IMU data failed");
+
+    // 'imu' still contains the last values, which are already converted and calibrated. Keep the
+    // last reported states instead of converting them again.
+    return hardware_interface::return_type::OK;
   }
 
   // convert units
