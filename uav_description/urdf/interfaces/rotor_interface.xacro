@@ -4,7 +4,9 @@
   <xacro:macro name="rotor" params="id">
 
     <joint name="rotor/${id}">
-      <command_interface name="velocity" />
+      <command_interface name="velocity">
+        <param name="initial_value">0</param>
+      </command_interface>
       <state_interface name="position" />
       <state_interface name="velocity" />
     </joint>
