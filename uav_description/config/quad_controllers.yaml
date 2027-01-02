@@ -141,6 +141,10 @@ angular_velocity:
     integral_reset:
       throttle_interface: rc/channel/4
       failsafe_interface: rc/failsafe
+    # limits the torque that builds up on the ground, but leaves enough to compensate imbalances
+    antiwindup:
+      i_min: -0.15
+      i_max: 0.15
     # https://en.wikipedia.org/wiki/Ziegler–Nichols_method
     # Kp = 0.2 * Ku
     # Ki = 0.4 * Ku / Tu
